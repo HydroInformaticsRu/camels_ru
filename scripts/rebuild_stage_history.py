@@ -32,7 +32,7 @@ def parse(job):
     if base.sha(path) != expected:
         raise ValueError(f"Workbook digest changed: {path}")
     rows = []
-    labels = level_to_csv(path, folder / path.parent.name, history=rows)
+    labels = level_to_csv(path, folder / path.parent.name, history=rows, historical=True)
     if len(labels) != n or len(rows) < n:
         raise ValueError(f"Incomplete parse of {path}")
     return pd.DataFrame(rows).assign(network=path.parent.name, file=path.name)

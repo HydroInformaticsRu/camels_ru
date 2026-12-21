@@ -42,10 +42,19 @@ def main():
         rebuild.check_time(ds)
         ids = ds["gauge_id"][:].astype(str)
         types = ds["gauge_type"][:].data
-        raw, _ = rebuild.merge(args.fragments, ids, types)
+        if args.fragments.is_file():
+            with np.load(args.fragments) as matrix:
+                np.testing.assert_array_equal(matrix["ids"], ids)
+                raw = matrix["raw"]
+        else:
+            raw, _ = rebuild.merge(args.fragments, ids, types)
         stage, flags = rebuild.before_range_check(raw, types)
         rev = reversions(ids, stage, flags)
-        if getattr(ds, "dataset_version", None) in (stage_qc.VERSION, "stage-history-candidate"):
+        if getattr(ds, "dataset_version", None) in (
+            stage_qc.VERSION,
+            "stage-history-candidate",
+            "ais-token-candidate",
+        ):
             stage_qc.mask_source_error(ids, rebuild.DATES, stage, flags)
         np.testing.assert_array_equal(stage, ds["water_level_cm"][:].filled(np.nan))
         np.testing.assert_array_equal(flags, ds["quality_flag"][:].data)
@@ -107,8 +116,10 @@ def main():
         ],
     )
     rivers = pairs.loc[pairs.gauge_type == 0]
-    # The discharge-only constant-run results are independent of stage.
-    ice = pd.read_csv(ROOT / "paper/tables/ice_window_sensitivity.csv")
+    from scripts import ice_window_sensitivity
+
+    ice_window_sensitivity.RELEASE = args.release_dir
+    ice = pd.DataFrame([ice_window_sensitivity.constant_run_sensitivity()])
     ice["n_stage_weak_may_oct"] = (rivers.rho_open_water < WEAK).sum()
     ice["n_stage_weak_jun_sep"] = (rivers.rho_jun_sep < WEAK).sum()
     args.output.mkdir(parents=True, exist_ok=False)

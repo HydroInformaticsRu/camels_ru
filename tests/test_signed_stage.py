@@ -31,9 +31,9 @@ def test_signed_stage():
 
 def test_signed_neighbours_and_discharge():
     level = parse("lvl_sm", ["-10", ".", "4 I", "-9999", "2,5"], 2020)
-    np.testing.assert_allclose(level.iloc[:5], [-10, -3, 4, np.nan, 2.5])
+    np.testing.assert_allclose(level.iloc[:5], [-10, np.nan, 4, np.nan, 2.5])
     assert level.loc["2020-02-29"] == 12
-    np.testing.assert_allclose(parse("discharge", ["-11", "2,5 ^", "прсх"]).iloc[:3], [11, 2.5, 0])
+    np.testing.assert_allclose(parse("discharge", ["-11", "2,5 ^", "прсх"]).iloc[:3], [-11, 2.5, 0])
 
 
 def test_signed_replay_and_screen():

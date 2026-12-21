@@ -4,6 +4,7 @@ Parses discharge and water level exports from AIS GMVO (https://gmvo.skniivh.ru/
 Excel format into per-gauge CSV files with standardized daily time series.
 """
 
+import calendar
 from pathlib import Path
 import re
 from typing import TypedDict
@@ -16,17 +17,43 @@ from utils.logger import setup_logger
 
 logger = setup_logger(Path(__file__).name, log_file="")
 
-# Stage can lie below the local gauge datum. Signs in trailing annotations are not numeric.
+# Read the measurement separately from the AIS qualifiers. Only these prefixes
+# precede a numeric field in the 2008-2023 grids.
+_MEASUREMENT = re.compile(r"^(?:[IF^]\s+)?([+−-]?\s*(?:\d+(?:\s*[.,]\d*)?|[.,]\d+))(?=$|[^0-9.,])")
+_ZERO_CODE = re.compile(r"^(?:прмз|прсх)(?:$|[^0-9])")
+
+
+def parse_measurement(value: object) -> float:
+    """Parse signed AIS observations. Leave gaps for the dated, flagged fill step."""
+    text = str(value).strip()
+    match = _MEASUREMENT.match(text)
+    if match:
+        number = float("".join(match[1].split()).replace("−", "-").replace(",", "."))
+        return np.nan if number == -9999 else number
+    if _ZERO_CODE.match(text):
+        return 0.0
+    if any(c.isdigit() for c in text):
+        raise ValueError(f"Unrecognised AIS measurement: {text!r}")
+    return np.nan
+
+
+def daily_grid(grid: np.ndarray, year: int) -> np.ndarray:
+    """Extract valid calendar cells in date order without dropping missing days."""
+    if grid.shape != (31, 12):
+        raise ValueError(f"Expected a 31 by 12 AIS grid, received {grid.shape}")
+    return np.array(
+        [
+            parse_measurement(value)
+            for month in range(1, 13)
+            for value in grid[: calendar.monthrange(year, month)[1], month - 1]
+        ]
+    )
+
+
+# Retain the previous cleaning rules only for exact historical replay.
 _NEGATIVE_STAGE = re.compile(r"^\s*[-−]\s*(?=\d|[.,]\d)")
 _NON_NUMERIC_RE = re.compile(r"[^0-9.]")
-
-# 30-day months in the AIS 31-row grid (April, June, September, November)
 _SHORT_MONTH_COLS = ("Unnamed: 4", "Unnamed: 6", "Unnamed: 9", "Unnamed: 11")
-
-
-# ---------------------------------------------------------------------------
-# Cell-level helpers
-# ---------------------------------------------------------------------------
 
 
 def _clean_cell(x: object) -> str:
@@ -128,6 +155,8 @@ def _process_year_block(
     monthes_range: list[int],
     year_fields: list[int],
     col_name: str,
+    *,
+    historical: bool = False,
 ) -> pd.DataFrame | None:
     """Parse one year-block (31x12 grid) into a tidy (date, value) DataFrame.
 
@@ -135,6 +164,11 @@ def _process_year_block(
     """
     month_days = 31
     sel = file_df.iloc[monthes_range[block_idx] : monthes_range[block_idx] + month_days, 1:]
+    if not historical:
+        year = int(file_df.iloc[year_fields[block_idx], 1])
+        values = daily_grid(sel.to_numpy(), year)
+        dates = pd.date_range(f"{year}-01-01", periods=len(values))
+        return pd.DataFrame({"date": dates, col_name: values})
     sel = sel.map(_clean_stage_cell if col_name == "lvl_sm" else _clean_cell)
     sel.columns = [f"Unnamed: {c}" for c in range(1, 13)]
 
@@ -300,6 +334,7 @@ def level_to_csv(
     *,
     history: list[StageBlock] | None = None,
     legacy: bool = False,
+    historical: bool = False,
 ) -> dict:
     """Parse AIS GMVO water level .xls export into per-gauge CSV files.
 
@@ -307,6 +342,7 @@ def level_to_csv(
         data_path: Path to .xls file from AIS GMVO level export.
         save_folder: Folder where per-gauge CSVs will be saved.
         history: Optional output list for source metadata from every annual block.
+        historical: Reproduce the archived stage-history candidate token policy.
         legacy: Retain duplicate blocks and original first labels for the frozen release replay.
 
     Returns:
@@ -343,7 +379,9 @@ def level_to_csv(
     for i in range(n_blocks):
         river_id = int(river_ids[i])
         year = int(file_df.iloc[year_fields[i], 1])
-        df = _process_year_block(file_df, i, monthes_range, year_fields, col_name="lvl_sm")
+        df = _process_year_block(
+            file_df, i, monthes_range, year_fields, col_name="lvl_sm", historical=historical or legacy
+        )
         if df is None:
             if not legacy:
                 raise ValueError(f"{data_path}: length mismatch for gauge {river_id} in {year}")

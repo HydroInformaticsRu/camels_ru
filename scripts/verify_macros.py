@@ -756,8 +756,8 @@ def check_release_range_gates(macros: dict[str, str]) -> None:
     with open_release_dataset(RELEASE / "camels_ru_discharge.nc") as ds:
         q3 = ds["discharge_m3s"]
         qm = ds["discharge_mm"]
-        gate_range("rngqvol", "0", f"{np.ceil(float(q3.max()) / 1000) * 1000:.0f}")
-        gate_range("rngqmm", "0", cei(qm.max()))
+        gate_range("rngqvol", flo(q3.min()), f"{np.ceil(float(q3.max()) / 1000) * 1000:.0f}")
+        gate_range("rngqmm", flo(qm.min()), cei(qm.max()))
         check_macro(macros, "nallmissingdischarge", float(q3.isnull().all("time").sum()), "{:.0f}")
 
     with open_release_dataset(RELEASE / "camels_ru_forcing.nc") as fx:
