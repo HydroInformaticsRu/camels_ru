@@ -2,7 +2,7 @@
 
 For each gauge in the watershed file, combines:
 - Discharge (q_cms) + derived q_mm_day
-- Water level (lvl_sm) + derived lvl_mbs (meters Baltic System)
+- Water level (lvl_sm) + derived lvl_mbs (m using screened station zero)
 
 Level data uses regular AIS levels first, then GTS as fallback (no overlap
 between the two networks).
@@ -20,30 +20,17 @@ LEVEL_DIR = Path("data/CAMELS_RU/HydroData/Level")
 LEVEL_GTS_DIR = Path("data/CAMELS_RU/HydroData/LevelGTS")
 
 WATERSHED_FILE = Path("data/CAMELS_RU/geometry/camels_watersheds.gpkg")
-HEIGHTS_FILE = Path("data/CAMELS_RU/AisLevelCsv/gauge_heights.csv")
-GTS_HEIGHTS_FILE = Path("data/CAMELS_RU/AisLevelGTSCsv/GTS_heights.csv")
-
 COMPOUND_DIR = Path("data/CAMELS_RU/HydroData/Compound")
 
 
 def load_heights() -> pd.Series:
-    """Load gauge zero elevations (m BS) from regular and GTS sources."""
-    parts = []
-    if HEIGHTS_FILE.exists():
-        regular = pd.read_csv(HEIGHTS_FILE, index_col=0)
-        regular.index = regular.index.astype(str)
-        parts.append(regular["height"].astype(float))
-    if GTS_HEIGHTS_FILE.exists():
-        gts = pd.read_csv(GTS_HEIGHTS_FILE, index_col="gauge_id")
-        gts.index = gts.index.astype(str)
-        parts.append(gts["height"].astype(float))
+    """Apply the same conservative elevation screen as the water-level NetCDF."""
+    if __package__:
+        from .package_dataset import _load_gauge_zero_heights
+    else:
+        from package_dataset import _load_gauge_zero_heights
 
-    if not parts:
-        return pd.Series(dtype=float, name="height")
-    if len(parts) == 1:
-        return parts[0]
-    # Regular takes precedence (no actual overlap, but just in case)
-    return parts[0].combine_first(parts[1])
+    return pd.Series(_load_gauge_zero_heights(), dtype=float, name="height")
 
 
 def build_compound(gauge_id: str, ws_area: float, gauge_height: float) -> pd.DataFrame | None:

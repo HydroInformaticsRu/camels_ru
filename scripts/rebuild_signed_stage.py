@@ -41,7 +41,7 @@ def sha(path: Path) -> str:
 def parse(job: tuple[Path, Path]) -> tuple[str, str, int]:
     """Use the production parser. Fail if a workbook did not produce all listed stations."""
     path, folder = job
-    labels = level_to_csv(path, folder)
+    labels = level_to_csv(path, folder, legacy=True)
     if not labels or {str(k) for k in labels} != {f.stem for f in (folder / path.stem).glob("*.csv")}:
         raise ValueError(f"Incomplete workbook {path}")
     return str(path), sha(path), len(labels)

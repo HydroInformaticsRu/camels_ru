@@ -6,6 +6,7 @@ Excel format into per-gauge CSV files with standardized daily time series.
 
 from pathlib import Path
 import re
+from typing import TypedDict
 
 import numpy as np
 import pandas as pd
@@ -235,12 +236,78 @@ def discharge_to_csv(data_path: Path, save_folder: Path) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def level_to_csv(data_path: Path, save_folder: Path) -> dict:
+class StageBlock(TypedDict):
+    """Source metadata and selection status for a single annual stage grid."""
+
+    gauge_id: int
+    year: int
+    block: int
+    name: str
+    zero_m: float
+    system: str
+    reported_days: int
+    selected: bool
+
+
+_BALTIC_STAGE_SYSTEMS = {"БС", "БС 77"}
+
+
+def stable_stage_zero(blocks: list[StageBlock]) -> float:
+    """Return a single usable zero only when all source blocks agree."""
+    heights = {block["zero_m"] for block in blocks}
+    systems = {block["system"] for block in blocks}
+    # The overlapping 5762 series report different stage despite their identical numeric zeros.
+    if len(heights) == 1 and systems <= _BALTIC_STAGE_SYSTEMS and blocks[0]["gauge_id"] != 5762:
+        height = next(iter(heights))
+        if np.isfinite(height) and height != -99999:
+            return height
+    return np.nan
+
+
+def _choose_stage_block(data_path: Path, blocks: list[StageBlock]) -> StageBlock:
+    """Select the sole reported block or the reviewed Amgun' exception."""
+    if len(blocks) == 1:
+        return blocks[0]
+    reported = [block for block in blocks if block["reported_days"] > 0]
+    if len(reported) == 1:
+        return reported[0]
+    if (
+        data_path.name == "Amurskii_2019.xls"
+        and {(block["gauge_id"], block["year"], block["zero_m"]) for block in blocks}
+        == {(5762, 2019, 147.0)}
+        and sorted((block["reported_days"], block["system"]) for block in blocks)
+        == [(41, "БС 77"), (365, "БС")]
+    ):
+        return max(blocks, key=lambda block: block["reported_days"])
+    raise ValueError(
+        f"{data_path}: ambiguous stage blocks for {blocks[0]['gauge_id']} in {blocks[0]['year']}"
+    )
+
+
+def _select_annual_stage_blocks(data_path: Path, blocks: list[StageBlock]) -> str:
+    """Mark one whole source block per year and return the first selected label."""
+    by_year: dict[int, list[StageBlock]] = {}
+    for block in blocks:
+        by_year.setdefault(block["year"], []).append(block)
+    for year_blocks in by_year.values():
+        _choose_stage_block(data_path, year_blocks)["selected"] = True
+    return next(block["name"] for block in blocks if block["selected"])
+
+
+def level_to_csv(
+    data_path: Path,
+    save_folder: Path,
+    *,
+    history: list[StageBlock] | None = None,
+    legacy: bool = False,
+) -> dict:
     """Parse AIS GMVO water level .xls export into per-gauge CSV files.
 
     Args:
         data_path: Path to .xls file from AIS GMVO level export.
         save_folder: Folder where per-gauge CSVs will be saved.
+        history: Optional output list for source metadata from every annual block.
+        legacy: Retain duplicate blocks and original first labels for the frozen release replay.
 
     Returns:
         Dict mapping river_id -> [river_name, baltic_height].
@@ -270,41 +337,58 @@ def level_to_csv(data_path: Path, save_folder: Path) -> dict:
         dtype=np.int32,
     )
     river_names = np.array([file_df.iloc[river_labels[i], 1] for i in range(n_blocks)])
-    m_bs_values = np.array(
-        [file_df.iloc[m_bs_fields[i], 1] for i in range(n_blocks)],
-        dtype=np.float32,
-    )
-
-    unique_rivers = np.unique(river_ids)
-    results: dict[int, list[pd.DataFrame]] = {int(r): [] for r in unique_rivers}
-
-    # Single pass: process each year-block once and assign to its river
+    results: dict[int, list[pd.DataFrame]] = {}
+    source: dict[int, list[StageBlock]] = {}
+    frames: dict[int, pd.DataFrame] = {}
     for i in range(n_blocks):
         river_id = int(river_ids[i])
-        if river_id not in results:
-            continue
-
+        year = int(file_df.iloc[year_fields[i], 1])
         df = _process_year_block(file_df, i, monthes_range, year_fields, col_name="lvl_sm")
-        if df is not None:
-            results[river_id].append(df)
-        else:
+        if df is None:
+            if not legacy:
+                raise ValueError(f"{data_path}: length mismatch for gauge {river_id} in {year}")
             logger.warning(
                 "%s: length mismatch for river %d at year %s",
                 data_path.name,
                 river_id,
-                file_df.iloc[year_fields[i], 1],
+                year,
             )
+        else:
+            frames[i] = df
+        values = df["lvl_sm"] if df is not None else pd.Series(dtype=float)
+        system = file_df.iloc[m_bs_fields[i] + 1, 1]
+        source.setdefault(river_id, []).append(
+            StageBlock(
+                gauge_id=river_id,
+                year=year,
+                block=i,
+                name=str(river_names[i]),
+                zero_m=float(pd.to_numeric(file_df.iloc[m_bs_fields[i], 1], errors="coerce")),
+                system="" if pd.isna(system) else str(system),
+                reported_days=int((np.isfinite(values) & (values != 0)).sum()),
+                selected=legacy and df is not None,
+            )
+        )
 
-    # Build label_id mapping (river_id -> [name, baltic_height])
     label_id: dict[int, list] = {}
-    for i, r_id in enumerate(river_ids):
-        if r_id not in label_id:
-            label_id[int(r_id)] = [river_names[i], m_bs_values[i]]
-
-    # Concatenate per-river DataFrames and save
-    for river_id, frames in results.items():
-        if frames:
-            pd.concat(frames).to_csv(save_path / f"{river_id}.csv", index=False)
+    for river_id, blocks in source.items():
+        if legacy:
+            first = blocks[0]["block"]
+            label_id[river_id] = [river_names[first], np.float32(file_df.iloc[m_bs_fields[first], 1])]
+        else:
+            name = _select_annual_stage_blocks(data_path, blocks)
+            label_id[river_id] = [name, stable_stage_zero(blocks)]
+        results[river_id] = [frames[block["block"]] for block in blocks if block["selected"]]
+    if history is not None:
+        history.extend(
+            sorted(
+                (block for blocks in source.values() for block in blocks),
+                key=lambda block: block["block"],
+            )
+        )
+    for river_id, selected_frames in results.items():
+        if selected_frames:
+            pd.concat(selected_frames).to_csv(save_path / f"{river_id}.csv", index=False)
 
     return label_id
 
@@ -334,6 +418,8 @@ def ais_merger(
     save_storage: Path,
     initial_column: str,
     column_variable: str,
+    *,
+    strict_dates: bool = False,
 ) -> None:
     """Merge per-gauge CSVs into standardized daily time series (2008-2023).
 
@@ -346,6 +432,7 @@ def ais_merger(
         save_storage: Output directory for merged time series.
         initial_column: Column name in input files to rename.
         column_variable: Target column name after renaming.
+        strict_dates: Reject repeated dates within or across source fragments.
     """
     save_storage.mkdir(exist_ok=True, parents=True)
 
@@ -366,12 +453,16 @@ def ais_merger(
         )
         base_df.index.name = "date"
 
+        source_dates = pd.DatetimeIndex([])
         for f in files:
             new_data = pd.read_csv(f, index_col="date", parse_dates=True)
+            if strict_dates:
+                if new_data.index.has_duplicates or not source_dates.intersection(new_data.index).empty:
+                    raise ValueError(f"{f}: duplicate stage dates for gauge {gauge_id}")
+                source_dates = source_dates.union(new_data.index)
             new_data = new_data.rename(columns={initial_column: column_variable})
             base_df = base_df.combine_first(new_data)
 
-        # Drop duplicate dates (can occur when a river appears twice in one
-        # AIS export, e.g. correction entries)
-        base_df = base_df[~base_df.index.duplicated(keep="first")]
+        if not strict_dates:
+            base_df = base_df[~base_df.index.duplicated(keep="first")]
         base_df.to_csv(out_path)

@@ -1,6 +1,8 @@
 # Signed stage in the CAMELS-RU manuscript
 
-The manuscript uses the revised local signed-stage QC candidate, 2008–2023. The frozen draft, the first signed candidate and the original workbooks remain unchanged. The only data edit relative to the first signed candidate is one missing stage and its corresponding elevation and quality flag. No grade, threshold, gauge zero or assessment period was changed.
+**Historical audit.** See [stage recovery and gauge-zero histories](stage_history.md) for the current manuscript and dataset candidate.
+
+The previous manuscript used the local signed-stage QC candidate, 2008–2023. The frozen draft, the first signed candidate and the original workbooks remain unchanged. The only data edit relative to the first signed candidate is one missing stage and its corresponding elevation and quality flag. No grade, threshold, gauge zero or assessment period was changed.
 
 ## Reading at 78040
 

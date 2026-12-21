@@ -45,7 +45,7 @@ def main():
         raw, _ = rebuild.merge(args.fragments, ids, types)
         stage, flags = rebuild.before_range_check(raw, types)
         rev = reversions(ids, stage, flags)
-        if getattr(ds, "dataset_version", None) == stage_qc.VERSION:
+        if getattr(ds, "dataset_version", None) in (stage_qc.VERSION, "stage-history-candidate"):
             stage_qc.mask_source_error(ids, rebuild.DATES, stage, flags)
         np.testing.assert_array_equal(stage, ds["water_level_cm"][:].filled(np.nan))
         np.testing.assert_array_equal(flags, ds["quality_flag"][:].data)

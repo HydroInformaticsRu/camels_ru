@@ -662,14 +662,30 @@ def check_plausibility_macros(macros: dict[str, str]) -> None:
         keep = wds["gauge_type"].values >= 0
         ids = wds["gauge_id"].values[keep].astype(int)
         np.testing.assert_array_equal(np.sort(ids), audit.index)
-        np.testing.assert_array_equal(
-            audit.loc[ids, "stored_m"].to_numpy("f4"), wds["gauge_zero_m"].values[keep]
-        )
+        summary = pd.read_csv(RELEASE / "camels_ru_gauge_zeros.csv", index_col="gauge_id")
+        history = pd.read_csv(RELEASE / "camels_ru_stage_history.csv")
+        np.testing.assert_array_equal(summary.index, audit.index)
+        np.testing.assert_array_equal(summary.prior_numeric_change, audit.numeric_change)
+        np.testing.assert_array_equal(summary.prior_zero_m, audit.stored_m)
+        actual = wds["gauge_zero_m"].values
+        np.testing.assert_array_equal(summary.loc[ids, "usable_zero_m"].to_numpy("f4"), actual[keep])
+        withheld = summary.usable_zero_m.isna()
+        if not withheld[audit.numeric_change].all():
+            raise ValueError("A disputed gauge was assigned an elevation")
+        expected = (stage.astype(float) / 100 + actual.astype(float)[:, None]).astype("f4")
+        np.testing.assert_array_equal(wds["water_level_mbs"].values, expected)
+        check_macro(macros, "nzerowithheld", withheld.sum(), "{:.0f}")
+        check_macro(macros, "nzeroretained", (~withheld).sum(), "{:.0f}")
+        check_macro(macros, "nzeroallblocks", (summary.distinct_zeros > 1).sum(), "{:.0f}")
+        check_macro(macros, "nzeroselected", (summary.selected_zeros > 1).sum(), "{:.0f}")
+        recovered = history[history.selected & ~history.prior_selected]
+        check_macro(macros, "nrecoveredstage", recovered.reported_days.sum(), "{:,.0f}")
+        check_macro(macros, "nrecoveredyears", len(recovered), "{:.0f}")
+        check_macro(macros, "nrecoveredgauges", recovered.gauge_id.nunique(), "{:.0f}")
     check_macro(macros, "nzerocomparable", (audit.usable >= 2).sum(), "{:.0f}")
     check_macro(macros, "nzerovaried", (audit.distinct_zeros > 1).sum(), "{:.0f}")
     check_macro(macros, "nzeroobserved", (audit.observed_zeros > 1).sum(), "{:.0f}")
     check_macro(macros, "nzerolabel", (audit.systems > 1).sum(), "{:.0f}")
-    check_macro(macros, "nzeromismatchdays", audit.mismatch_days.sum(), "{:,.0f}")
     from repair_water_level_fills import out_of_range_mask
 
     negative = np.isfinite(stage) & (stage < 0)
