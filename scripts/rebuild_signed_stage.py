@@ -82,8 +82,8 @@ def merge(folder: Path, ids: np.ndarray, types: np.ndarray) -> tuple[np.ndarray,
     return raw, duplicate
 
 
-def fill(raw: np.ndarray, types: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Replay the historical interpolation, edge cleanup and observed-range check."""
+def before_range_check(raw: np.ndarray, types: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Replay historical interpolation and edge cleanup for the provenance table."""
     x = raw.copy()
     for i in np.flatnonzero(types >= 0):
         s = replace_zeros_with_seasonal(pd.DataFrame({"lvl_sm": raw[i]}, index=DATES), "lvl_sm")[
@@ -98,6 +98,12 @@ def fill(raw: np.ndarray, types: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     edge = _edge_fills(flags != 3, flags == 1)
     stage[edge] = np.nan
     flags[edge] = 3
+    return stage, flags
+
+
+def fill(raw: np.ndarray, types: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Replay the historical fill and range rules."""
+    stage, flags = before_range_check(raw, types)
     bad = out_of_range_mask(stage, flags)
     stage[bad] = np.nan
     flags[bad] = 3

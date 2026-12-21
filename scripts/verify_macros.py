@@ -650,18 +650,16 @@ def check_plausibility_macros(macros: dict[str, str]) -> None:
     with open_release_dataset(RELEASE / "camels_ru_water_level.nc") as wds:
         stage = wds["water_level_cm"].values
         flag = wds["quality_flag"].values
-    # After the repair no altered value may sit outside its gauge's observed range, and
-    # no stage may be negative: both were true of the v1.0 build and are what the
-    # reversion removed. Assert them rather than only reporting the bounds.
-    n_negative = int((np.isfinite(stage) & (stage < 0)).sum())
-    check_val("water-level negatives", "0", str(n_negative))
-    observed = np.where(flag == 0, stage, np.nan)
-    stage_min, obs_min = float(np.nanmin(stage)), float(np.nanmin(observed))
-    check_val("stage min (cm)", "0.50", f"{stage_min:.2f}")
-    # The point of the repair: the released stage is bounded by what was observed.
-    check_val("stage min == observed min", "True", str(abs(stage_min - obs_min) < 1e-6))
-    # \nwlreverted is not recomputable post-repair (the reverted values are gone), so it
-    # is locked by scripts/repair_water_level_fills.py --dry-run against the backup, not here.
+    from repair_water_level_fills import out_of_range_mask
+
+    negative = np.isfinite(stage) & (stage < 0)
+    reported = negative & (flag == 0)
+    check_macro(macros, "nwlbelowzero", negative.sum(), "{:,.0f}")
+    check_macro(macros, "nwlsigned", reported.sum(), "{:,.0f}")
+    check_macro(macros, "nwlsignedgauges", reported.any(axis=1).sum(), "{:.0f}")
+    check_val("derived stages outside observed ranges", "0", str(out_of_range_mask(stage, flag).sum()))
+    check_val("stage min (cm)", "-6000.00", f"{np.nanmin(stage):.2f}")
+    check_val("minimum is reported", "True", str(np.nanmin(stage) == np.nanmin(stage[flag == 0])))
 
 
 def check_stage_discharge_macros(macros: dict[str, str]) -> None:
@@ -675,10 +673,14 @@ def check_stage_discharge_macros(macros: dict[str, str]) -> None:
 
     csv = REPO / "paper" / "tables" / "stage_discharge.csv"
     if not csv.exists():
-        report_skip("  SKIP rho macros — stage_discharge.csv absent; run stage_discharge_consistency.py")
+        report_skip("  SKIP rho macros — stage_discharge.csv absent; run signed_stage_tables.py")
         return
     sd = pd.read_csv(csv)
     river = sd[sd["gauge_type"] == 0].dropna(subset=["rho_open_water"])
+    common = river.dropna(subset=["rho_jun_sep"])
+    check_macro(macros, "nstagecommon", len(common), "{:.0f}")
+    check_macro(macros, "nstageweakcommon", (common.rho_open_water < 0.5).sum(), "{:.0f}")
+    check_macro(macros, "nstageweakjunsep", (common.rho_jun_sep < 0.5).sum(), "{:.0f}")
     check_macro(macros, "nstagedischarge", float(len(river)), "{:.0f}")
     check_macro(macros, "rhostagemedian", river["rho_open_water"].median(), "{:.2f}")
     check_macro(macros, "rhostagemedianallyear", river["rho_all"].dropna().median(), "{:.2f}")
@@ -694,7 +696,7 @@ def check_release_range_gates(macros: dict[str, str]) -> None:
 
     Rounding mirrors the printed precision: volumes to the nearest 1000 (m3/s) or
     100 (mm/d stage), precipitation and temperatures to integers, the pet minimum
-    to 2 d.p., the stage minimum to 1 d.p.
+    to 2 d.p., the signed stage minimum to whole cm.
     """
     section("RELEASE VALUE RANGES AND COVERAGE (Table 3 + Sect. 2.3/4.2/4.4)")
 
@@ -766,7 +768,7 @@ def check_release_range_gates(macros: dict[str, str]) -> None:
         cm = wl["water_level_cm"]
         mbs = wl["water_level_mbs"]
         zero = wl["gauge_zero_m"]
-        gate_range("rngwlcm", flo(cm.min(), 1), f"{np.ceil(float(cm.max()) / 100) * 100:.0f}")
+        gate_range("rngwlcm", flo(cm.min()), f"{np.ceil(float(cm.max()) / 100) * 100:.0f}")
         gate_range("rngwlmbs", flo(mbs.min()), cei(mbs.max()))
         gate_range("rngzero", flo(zero.min()), cei(zero.max()))
 
@@ -975,7 +977,7 @@ def check_water_level_reversion_gates(macros: dict[str, str]) -> None:
     section("WATER-LEVEL REVERSION (paper/tables/water_level_reversion.csv + release flags)")
     table = PAPER / "tables" / "water_level_reversion.csv"
     if not table.exists():
-        report_skip("  SKIP — run scripts/derive_water_level_reversion.py (needs the data drive)")
+        report_skip("  SKIP — run scripts/signed_stage_tables.py (needs rebuild fragments)")
         return
     rev = pd.read_csv(table, dtype={"gauge_id": str})
     n_rev = int(rev["n_reverted"].sum())
