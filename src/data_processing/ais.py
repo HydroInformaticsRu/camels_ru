@@ -15,7 +15,8 @@ from utils.logger import setup_logger
 
 logger = setup_logger(Path(__file__).name, log_file="")
 
-# Pre-compiled regex: keep only digits and dots
+# Stage can lie below the local gauge datum. Signs in trailing annotations are not numeric.
+_NEGATIVE_STAGE = re.compile(r"^\s*[-−]\s*(?=\d|[.,]\d)")
 _NON_NUMERIC_RE = re.compile(r"[^0-9.]")
 
 # 30-day months in the AIS 31-row grid (April, June, September, November)
@@ -34,6 +35,13 @@ def _clean_cell(x: object) -> str:
     """
     s = str(x).replace("прсх", "0").replace("прмз", "0").replace(",", ".")
     return _NON_NUMERIC_RE.sub("", s)
+
+
+def _clean_stage_cell(x: object) -> str:
+    """Preserve the leading sign of a numeric stage before filling the daily grid."""
+    text = str(x)
+    magnitude = _clean_cell(text)
+    return "-" + magnitude if _NEGATIVE_STAGE.match(text) else magnitude
 
 
 def _to_float(val: object) -> float:
@@ -126,7 +134,7 @@ def _process_year_block(
     """
     month_days = 31
     sel = file_df.iloc[monthes_range[block_idx] : monthes_range[block_idx] + month_days, 1:]
-    sel = sel.map(_clean_cell)
+    sel = sel.map(_clean_stage_cell if col_name == "lvl_sm" else _clean_cell)
     sel.columns = [f"Unnamed: {c}" for c in range(1, 13)]
 
     year = file_df.iloc[year_fields[block_idx], 1]
