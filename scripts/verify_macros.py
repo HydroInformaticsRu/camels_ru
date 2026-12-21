@@ -650,6 +650,26 @@ def check_plausibility_macros(macros: dict[str, str]) -> None:
     with open_release_dataset(RELEASE / "camels_ru_water_level.nc") as wds:
         stage = wds["water_level_cm"].values
         flag = wds["quality_flag"].values
+        row = np.flatnonzero(wds["gauge_id"].values.astype(str) == "78040").item()
+        day = pd.DatetimeIndex(wds["time"].values).get_loc("2012-03-03")
+        masked = (
+            flag[row, day] == 3
+            and np.isnan(stage[row, day])
+            and np.isnan(wds["water_level_mbs"].values[row, day])
+        )
+        check_val("78040 source exclusion", "True", str(masked))
+        audit = pd.read_csv(PAPER / "tables/gauge_zero_audit.csv", index_col="gauge_id")
+        keep = wds["gauge_type"].values >= 0
+        ids = wds["gauge_id"].values[keep].astype(int)
+        np.testing.assert_array_equal(np.sort(ids), audit.index)
+        np.testing.assert_array_equal(
+            audit.loc[ids, "stored_m"].to_numpy("f4"), wds["gauge_zero_m"].values[keep]
+        )
+    check_macro(macros, "nzerocomparable", (audit.usable >= 2).sum(), "{:.0f}")
+    check_macro(macros, "nzerovaried", (audit.distinct_zeros > 1).sum(), "{:.0f}")
+    check_macro(macros, "nzeroobserved", (audit.observed_zeros > 1).sum(), "{:.0f}")
+    check_macro(macros, "nzerolabel", (audit.systems > 1).sum(), "{:.0f}")
+    check_macro(macros, "nzeromismatchdays", audit.mismatch_days.sum(), "{:,.0f}")
     from repair_water_level_fills import out_of_range_mask
 
     negative = np.isfinite(stage) & (stage < 0)
@@ -658,7 +678,7 @@ def check_plausibility_macros(macros: dict[str, str]) -> None:
     check_macro(macros, "nwlsigned", reported.sum(), "{:,.0f}")
     check_macro(macros, "nwlsignedgauges", reported.any(axis=1).sum(), "{:.0f}")
     check_val("derived stages outside observed ranges", "0", str(out_of_range_mask(stage, flag).sum()))
-    check_val("stage min (cm)", "-6000.00", f"{np.nanmin(stage):.2f}")
+    check_val("stage min (cm)", "-381.00", f"{np.nanmin(stage):.2f}")
     check_val("minimum is reported", "True", str(np.nanmin(stage) == np.nanmin(stage[flag == 0])))
 
 

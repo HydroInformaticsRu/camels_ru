@@ -10,7 +10,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts import rebuild_signed_stage as rebuild  # noqa: E402
+from scripts import rebuild_signed_stage as rebuild, stage_qc  # noqa: E402
 from scripts.stage_discharge_consistency import OPEN_WATER_MONTHS, WEAK, rho_for  # noqa: E402
 
 
@@ -45,6 +45,8 @@ def main():
         raw, _ = rebuild.merge(args.fragments, ids, types)
         stage, flags = rebuild.before_range_check(raw, types)
         rev = reversions(ids, stage, flags)
+        if getattr(ds, "dataset_version", None) == stage_qc.VERSION:
+            stage_qc.mask_source_error(ids, rebuild.DATES, stage, flags)
         np.testing.assert_array_equal(stage, ds["water_level_cm"][:].filled(np.nan))
         np.testing.assert_array_equal(flags, ds["quality_flag"][:].data)
         screen = ds["stage_discharge_screen"][:].data
