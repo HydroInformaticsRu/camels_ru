@@ -54,16 +54,17 @@ package's `SHA256SUMS` file, not the package directory or a publication DOI.
 
 ## Reproduce the checks
 
-Run from the repository root with the corresponding packages present under
-`release/` and the manuscript checkout available at `paper/overleaf/`. Release
-files are not distributed through Git. The macro verifier also reads the tracked
-scientific audit tables in `paper/tables/` and `results/hess_quality/`.
+Run from the repository root with the original packages under `release/`.
+These checks do not require a manuscript checkout.
 
 ```bash
 pixi run --as-is python scripts/verify_release_revision.py --source-dir release/CAMELS_RU_v1.0 --revised-dir release/CAMELS_RU_v1.1_cf19
 pixi run --as-is python scripts/verify_release_revision.py --source-dir release/CAMELS_RU_v1.0 --revised-dir release/CAMELS_RU_v1.1
-pixi run --as-is python scripts/verify_macros.py --release-dir release/CAMELS_RU_v1.1_cf19
 ```
+
+The historical manuscript check used the [September verifier and audit tables](https://github.com/HydroInformaticsRu/camels_ru/tree/c5bd5c881c676e7f125a9a6475664b46b7ebbdb1)
+and the matching manuscript revision `113e499c`. The current macro verifier
+expects gauge-zero and stage-history files introduced after this amendment.
 
 The following assumes `compliance-checker` 6.1.0 is already available on `PATH`.
 It writes fresh reports without modifying release files:

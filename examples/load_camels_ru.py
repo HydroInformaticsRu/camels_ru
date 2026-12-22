@@ -1,4 +1,4 @@
-"""Load CAMELS-RU v1.0 or a local v1.1 candidate with explicit reuse masks.
+"""Load CAMELS-RU v1.0 or v1.0.1 with explicit reuse masks.
 
 Shows the three conventions a user needs: keep ``gauge_id`` as a string, mask
 gap-filled days with ``quality_flag``, and drop hydrological years graded D or F.
@@ -26,7 +26,7 @@ def load_attributes() -> pd.DataFrame:
     attributes = pd.read_csv(RELEASE / "camels_ru_attributes.csv", dtype={"gauge_id": str})
     metadata_path = RELEASE / "hydroatlas_metadata.json"
     if not metadata_path.exists():
-        metadata_path = Path(__file__).resolve().parents[1] / "paper/metadata/hydroatlas_metadata.json"
+        metadata_path = Path(__file__).resolve().parents[1] / "metadata" / "hydroatlas_metadata.json"
     metadata = json.loads(metadata_path.read_text())
     fields = metadata["variables"]
     if metadata["schema_version"] != 1 or {v["name"] for v in fields} != set(attributes) - {"gauge_id"}:

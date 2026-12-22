@@ -22,8 +22,8 @@ from utils.release_io import open_release_dataset
 
 REPO = Path(__file__).resolve().parents[1]
 RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
-PAIRS_CSV = REPO / "paper" / "tables" / "nested_mass_balance.csv"
-STRAT_CSV = REPO / "paper" / "tables" / "nested_stratification.csv"
+PAIRS_CSV = REPO / "results" / "tables" / "nested_mass_balance.csv"
+STRAT_CSV = REPO / "results" / "tables" / "nested_stratification.csv"
 STRAT_TEX = REPO / "paper" / "overleaf" / "tables" / "nested_stratification.tex"
 MIN_COMMON_DAYS = 2000
 RATIO_BANDS = [(0.0, 2.0, r"$\le 2$"), (2.0, 5.0, "2 to 5"), (5.0, np.inf, "$> 5$")]
@@ -36,9 +36,9 @@ common available days, including fills. Point containment does not establish riv
 connectivity. Storage, routing, withdrawals, losses and noncontiguous sampling can
 alter volume ordering; non-exceedances ($V_{dn}/V_{up}\le 1$) are diagnostic flags,
 not proof of error. Larger area ratios make exceedance less informative. Shares are
-rounded independently and need not sum to 100. Per-pair results ship in
-\texttt{paper/tables/nested\_mass\_balance.csv}.}
-\label{tab:nested_stratification}
+rounded independently and need not sum to 100. Pair data come from"""
+
+TABLE_COLUMNS = r"""\label{tab:nested_stratification}
 \small
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
@@ -52,7 +52,14 @@ TABLE_FOOTER = r"""\bottomrule
 """
 
 
-def write_stratified(df: pd.DataFrame) -> None:
+def table_input() -> Path:
+    """Prefer the last local run, falling back to the public snapshot on a fresh clone."""
+    if PAIRS_CSV.exists():
+        return PAIRS_CSV
+    return REPO / "validation" / "tables" / "nested_mass_balance.csv"
+
+
+def write_stratified(df: pd.DataFrame, source: Path = PAIRS_CSV) -> None:
     """Write the area-ratio stratification (CSV + generated LaTeX table).
 
     Generated rather than typed for the same reason as the grade-regime table:
@@ -81,16 +88,19 @@ def write_stratified(df: pd.DataFrame) -> None:
         }
     )
     out = pd.DataFrame(rows)
+    STRAT_CSV.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(STRAT_CSV, index=False, float_format="%.6g")
     print(f"wrote {STRAT_CSV.relative_to(REPO)}")
 
-    lines = [TABLE_HEADER]
+    source_name = source.relative_to(REPO).as_posix().replace("_", r"\_")
+    lines = [TABLE_HEADER, r" \texttt{" + source_name + "}.}", TABLE_COLUMNS]
     for _, r in out.iterrows():
         lines.append(
             f"{r['band']} & {r['n_pairs']} & {r['share_pct']:.1f}\\% & "
             f"{r['n_violations']} & {r['fail_pct']:.1f}\\% \\\\\n"
         )
     lines.append(TABLE_FOOTER)
+    STRAT_TEX.parent.mkdir(parents=True, exist_ok=True)
     STRAT_TEX.write_text("".join(lines))
     print(f"wrote {STRAT_TEX.relative_to(REPO)}")
 
@@ -164,14 +174,15 @@ def main() -> None:
     print(f"  upstream gauge graded A or B: {bad['grade_up'].isin(['A', 'B']).sum()}")
     print("\n12 flagged pairs with the lowest volume ratios:")
     print(bad.head(12).round(3).to_string(index=False))
+    PAIRS_CSV.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(PAIRS_CSV, index=False)
-    write_stratified(df)
+    write_stratified(df, PAIRS_CSV)
 
 
 if __name__ == "__main__":
     if "--table-only" in sys.argv:
-        # Regenerate the stratification from the shipped per-pair CSV without
-        # re-reading the 852 MB boundaries file.
-        write_stratified(pd.read_csv(PAIRS_CSV, dtype={"up": str, "down": str}))
+        pairs = table_input()
+        print(f"Reading pairs from {pairs.relative_to(REPO)}")
+        write_stratified(pd.read_csv(pairs, dtype={"up": str, "down": str}), pairs)
     else:
         main()

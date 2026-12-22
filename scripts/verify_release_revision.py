@@ -301,9 +301,20 @@ def _valid_digest(value, lengths=(64,)) -> bool:
 
 
 def _verify_code_provenance(code) -> None:
-    if not isinstance(code, dict) or set(code) != {"repository", "manuscript_repository", "code_sha256"}:
+    if not isinstance(code, dict):
+        raise ValueError("Missing code provenance")
+    if "schema_version" in code:
+        if type(code["schema_version"]) is not int or code["schema_version"] != 2:
+            raise ValueError("Unknown code provenance schema")
+        repositories = ("repository",)
+        expected = {"schema_version", "repository", "code_sha256"}
+    else:
+        # Historical amendments recorded the separate manuscript checkout too.
+        repositories = ("repository", "manuscript_repository")
+        expected = {"repository", "manuscript_repository", "code_sha256"}
+    if set(code) != expected:
         raise ValueError("Missing or incomplete code provenance")
-    for name in ("repository", "manuscript_repository"):
+    for name in repositories:
         state = code[name]
         if (
             not isinstance(state, dict)

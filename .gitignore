@@ -22,16 +22,17 @@ data/
 # Local working documents and literature library
 docs/
 logs/
-results/*
-!results/hess_quality/
-results/hess_quality/*
+/results/
+/paper/
 *.csv
 !configs/*.csv
-# Track the tiny audit artifacts that verify_macros.py reads (GLEAM-dependent, not
-# regenerable without the external drive) so the macro lock runs on a fresh clone.
-!results/hess_quality/budyko_aet_table.csv
-!results/hess_quality/coldregion_robustness_verdict.txt
-!results/hess_quality/coldregion_gradient_bins.csv
+!validation/tables/*.csv
+!validation/v1.0/flag_frequencies.csv
+# Only the three reviewed summaries belong here. Per-gauge audit runs stay local.
+/validation/diagnostics/*
+!/validation/diagnostics/budyko_aet_table.csv
+!/validation/diagnostics/coldregion_gradient_bins.csv
+!/validation/diagnostics/coldregion_robustness_verdict.txt
 
 # Virtual environments
 .venv/
@@ -50,26 +51,12 @@ htmlcov/
 .pixi/*
 !.pixi/config.toml
 
-# Legacy generated LaTeX snapshot (kept locally, not tracked)
-paper/latex/
-# paper/overleaf is a git submodule (the Overleaf manuscript), tracked via .gitmodules
-
-# Legacy LaTeX path (old structure, fully removed)
-paper/LaTeX/
-
 # Large archives
 *.zip
 
 # Dataset release builds
 release/
 
-# Paper drafts (keep LaTeX source, ignore builds)
-paper/paper_v2/
-# Working drafts kept local, not shipped in the public repo
-paper/manuscript.md
-paper/era5_correction_reframe_review.md
-paper/response_letter_ais_gmvo.md
-paper/endmember_supplement_draft.md
 .tmp/
 
 # Claude Code / AI agent config --- local-only, not shipped in the public repo.
@@ -89,19 +76,9 @@ reports/
 *.qgz
 *.qgs
 
-# TikZ figure build byproducts (canonical PDFs live in paper/images/ + paper/overleaf/images/)
-paper/figures_src/*.aux
-paper/figures_src/*.log
-paper/figures_src/*.pdf
-
 # Local agent instructions, internal review trail, and preview builds
 /AGENTS.md
 /AGENTS_REFERENCE.md
 /CLAUDE.md
 /CLAUDE_REFERENCE.md
 /.codex/
-/paper/reviews/
-/paper/previews/
-# Submission correspondence and service payloads stay local; preparation code is tracked.
-/paper/submission/*.eml
-/paper/submission/zenodo_metadata_*.json

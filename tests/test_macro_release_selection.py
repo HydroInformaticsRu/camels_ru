@@ -5,11 +5,32 @@ import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from coldregion_robustness import load_subset  # noqa: E402
-import verify_macros as verifier  # noqa: E402
+from coldregion_robustness import load_subset
+from create_year_flags import CENSUS
+from flag_frequencies import OUT as FLAG_OUTPUT
+import nested_mass_balance as nested
+from stage_discharge_consistency import OUT as STAGE_OUTPUT
+import verify_macros as verifier
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_public_validation_inputs() -> None:
+    """Keep the original release's diagnostics separate from the corrected tables."""
+    assert CENSUS == ROOT / "validation" / "v1.0" / "flag_frequencies.csv"
+    assert CENSUS.is_file()
+    assert (verifier.TABLES / "flag_frequencies.csv").is_file()
+    for output in (FLAG_OUTPUT, STAGE_OUTPUT):
+        assert output.is_relative_to(ROOT / "results")
+    assert (verifier.TABLES / "stage_discharge.csv").is_file()
+    for name in (
+        "budyko_aet_table.csv",
+        "coldregion_gradient_bins.csv",
+        "coldregion_robustness_verdict.txt",
+    ):
+        assert (verifier.DIAGNOSTICS / name).is_file()
 
 
 def test_release_selection() -> None:
@@ -18,6 +39,11 @@ def test_release_selection() -> None:
     temp_root.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=temp_root) as tmp:
         release = Path(tmp)
+        local_pairs = release / "nested_mass_balance.csv"
+        with patch.object(nested, "PAIRS_CSV", local_pairs):
+            assert nested.table_input() == verifier.TABLES / local_pairs.name
+            local_pairs.touch()
+            assert nested.table_input() == local_pairs
         (release / "camels_ru_signatures.csv").write_text("gauge_id,is_anomalous\n987654,False\n")
         (release / "camels_ru_attributes.csv").write_text(
             "gauge_id,dor_pc_pva,snw_pc_uyr,prm_pc_use,tmp_dc_uyr\n987654,0,20,35,-5\n"
@@ -73,5 +99,6 @@ def test_release_selection() -> None:
 
 
 if __name__ == "__main__":
+    test_public_validation_inputs()
     test_release_selection()
     print("Release selection checks passed.")

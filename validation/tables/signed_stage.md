@@ -98,7 +98,9 @@ candidate=.tmp/stage-qc-repeat/CAMELS_RU_stage_qc_candidate
 pixi run --as-is python scripts/stage_qc.py --source "$base/CAMELS_RU_signed_stage_candidate" --output "$candidate"
 pixi run --as-is python scripts/audit_gauge_zeros.py --ais /media/dmbrmv/ssd_2tb/Russia/AISxls --candidate "$candidate" --manifest "$base/audit/workbooks.csv" --output .tmp/stage-qc-repeat/audit
 pixi run --as-is python scripts/signed_stage_tables.py --release-dir "$candidate" --fragments .tmp/signed-stage/rebuilt/fragments --output .tmp/signed-paper-repeat
-pixi run --as-is python scripts/verify_macros.py --release-dir "$candidate"
+if [ -f paper/overleaf/macros.tex ]; then
+    pixi run --as-is python scripts/verify_macros.py --release-dir "$candidate"
+fi
 ```
 
 The verifier reads the checked-in tables and the current nested Overleaf manuscript. Compare the newly generated CSVs with the files here separately. The diagnostic seasonal and lag comparisons do not change the screen or the grades.

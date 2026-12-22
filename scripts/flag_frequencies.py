@@ -6,9 +6,8 @@ on full grade parity with ``camels_ru_year_grades.csv``). The census is therefor
 an aggregation of the shipped evidence, not an independent recomputation path
 that can drift from it.
 
-Writes ``paper/tables/flag_frequencies.csv`` (flag, n_assessed_years, n_years,
-share_pct), read by ``scripts/verify_macros.py`` and rendered in
-``tables/quality_flags.tex``.
+Writes ``results/tables/flag_frequencies.csv`` (flag, n_assessed_years, n_years,
+share_pct) for local comparison with the archived v1.0 census.
 
 Run: pixi run python scripts/flag_frequencies.py
 """
@@ -19,7 +18,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
 FLAGS = REPO / "release" / "CAMELS_RU_v1.0" / "camels_ru_year_flags.csv"
-OUT = REPO / "paper" / "tables" / "flag_frequencies.csv"
+OUT = REPO / "results" / "tables" / "flag_frequencies.csv"
 
 
 def main() -> None:
@@ -36,6 +35,7 @@ def main() -> None:
             "share_pct": 100.0 * counts.to_numpy() / n_years,
         }
     )
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(OUT, index=False)
     print(f"{yf['gauge_id'].nunique()} gauges, {n_years} assessed years")
     print(df.to_string(index=False))
