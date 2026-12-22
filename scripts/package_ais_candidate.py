@@ -23,6 +23,17 @@ from scripts.rebuild_flow_products import (
 from scripts.rebuild_signed_stage import DATES, sha
 from scripts.rebuild_stage_history import write_archive
 
+# REVISION_PROVENANCE.json, source_manifest, DOI 10.5281/zenodo.25504706.
+# This replay has a pinned parent and workbook inventory. Pin its five derived
+# products as well: the observation ledger cannot detect stale signatures.
+FLOW_SHA256 = {
+    YEAR_FLAGS: "05cb54922043eb2c0da23b7cf3de2560352ce09a964263164ee1a166c771fc3e",
+    YEAR_GRADES: "73ff74366fca0ef27650b44efd67974951e18ea40ff012a4f08b288f0a52dd94",
+    GAUGE_SUMMARY: "086748c1b91155d05c96a4178e0884e5bb83f8b80e9e241cf3d0bd3480677b03",
+    SIGNATURES: "6898be4cef62470651ec140c42e43f80799cec8b350929429f6b4ee37c162e64",
+    SIGNATURES_SUMMARY: "bde68524a5171e77334dd5619f23f8170e3c97fab9def5f843913a81e7ab7188",
+}
+
 NOTE = (
     "The parser now preserves the signs of 811 reported discharges. At 49001 (747 "
     "days) and 70085 (63 days), the signed series reproduce the monthly minima in "
@@ -132,14 +143,21 @@ def document(parent, package, audit):
     )
 
 
+def verify_flow_products(folder):
+    """Reject mixed release inputs, including a single stale signature or grade table."""
+    for name, digest in FLOW_SHA256.items():
+        if sha(folder / name) != digest:
+            raise ValueError(f"{name} differs from the reviewed v1.0.1 flow products")
+
+
 def build(parent, audit, stage, discharge, products, output):
     """Copy the unchanged assets only from the verified parent and verify the revision before zipping."""
     verify_parent(parent)
     if sha(audit / "files.csv") != MANIFEST:
         raise ValueError("Wrong source inventory")
+    verify_flow_products(products)
     output.mkdir(parents=True, exist_ok=False)
-    products_files = [YEAR_FLAGS, YEAR_GRADES, GAUGE_SUMMARY, SIGNATURES, SIGNATURES_SUMMARY]
-    sources = dict.fromkeys(products_files, products)
+    sources = dict.fromkeys(FLOW_SHA256, products)
     sources.update(
         {DISCHARGE: discharge, "camels_ru_water_level.nc": stage, "camels_ru_stage_history.csv": audit}
     )
@@ -148,6 +166,7 @@ def build(parent, audit, stage, discharge, products, output):
         if name in {"CHANGELOG.md", "README.md", "REVISION_PROVENANCE.json"}:
             continue
         shutil.copyfile(sources.get(name, parent) / name, output / name)
+    verify_flow_products(output)
     ledger(parent, output, audit)
     document(parent, output, audit)
     write_archive(output)

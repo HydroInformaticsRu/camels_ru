@@ -3,7 +3,9 @@
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
+import numpy as np
 import pandas as pd
 import xarray as xr
 
@@ -44,6 +46,42 @@ def test_rebuild_rejects_an_unaudited_gauge_change() -> None:
         assert list(package.iterdir()) == [package / "camels_ru_discharge.nc"]
 
 
+def test_packaging_rejects_mixed_products() -> None:
+    """Changing just one of the five reviewed CSVs must prevent archive creation."""
+    import package_ais_candidate as pack
+
+    scratch = ROOT / ".tmp"
+    scratch.mkdir(exist_ok=True)
+    with TemporaryDirectory(dir=scratch) as work:
+        folder = Path(work)
+        products = (
+            pack.YEAR_FLAGS,
+            pack.YEAR_GRADES,
+            pack.GAUGE_SUMMARY,
+            pack.SIGNATURES,
+            pack.SIGNATURES_SUMMARY,
+        )
+        assert set(products) == set(pack.FLOW_SHA256)
+        for name in products:
+            (folder / name).write_text(f"reviewed {name}")
+        digests = {name: pack.sha(folder / name) for name in products}
+        (folder / "files.csv").write_text("audit")
+        out = folder / "candidate"
+        with (
+            patch.object(pack, "verify_parent"),
+            patch.object(pack, "MANIFEST", pack.sha(folder / "files.csv")),
+            patch.object(pack, "FLOW_SHA256", digests),
+        ):
+            pack.verify_flow_products(folder)
+            for name in products:
+                (folder / name).write_text("old product")
+                with np.testing.assert_raises_regex(ValueError, name):
+                    pack.build(folder, folder, folder, folder, folder, out)
+                assert not out.exists() and not out.with_suffix(".zip").exists()
+                (folder / name).write_text(f"reviewed {name}")
+
+
 if __name__ == "__main__":
+    test_packaging_rejects_mixed_products()
     test_rebuild_rejects_an_unaudited_gauge_change()
     print("PASS: test_flow_products")

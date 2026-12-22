@@ -23,7 +23,7 @@ from data_processing.ais import level_to_csv
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts import stage_discharge_consistency as screen
-from scripts.package_dataset import _edge_fills
+from scripts.package_dataset import _edge_fills, absolute_height
 from scripts.ParseAisHData import replace_zeros_with_seasonal
 from scripts.repair_water_level_fills import out_of_range_mask
 
@@ -116,11 +116,6 @@ def consistency(q: np.ndarray, h: np.ndarray, valid: np.ndarray) -> tuple[np.nda
     pairs = valid & np.isfinite(q) & np.isfinite(h) & season
     rho = np.array([screen.rho_for(a, b, m)[0] for a, b, m in zip(q, h, pairs, strict=True)])
     return rho, np.where(np.isfinite(rho), (rho < screen.WEAK).astype(int), -1).astype("i1")
-
-
-def absolute_height(stage: np.ndarray, zero: np.ndarray) -> np.ndarray:
-    """Match the release's double-precision datum addition before storing float32."""
-    return (stage.astype(float) / 100 + zero.astype(float)[:, None]).astype("f4")
 
 
 def changed(a: np.ndarray, b: np.ndarray) -> np.ndarray:

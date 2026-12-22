@@ -900,20 +900,42 @@ def _load_gauge_zero_heights() -> dict[str, float]:
     return {str(gid): float(h) for gid, h in valid.items()}
 
 
-def check_duplicate_year_flags(history, ids, dates, flags):
-    """Reject stale provenance masks when repackaging recovered station-years."""
-    repeated = history.duplicated(["gauge_id", "year"], keep=False)
-    positions = {gid: i for i, gid in enumerate(ids)}
-    for row in history[repeated & history.selected].itertuples():
-        i = positions.get(str(row.gauge_id))
-        if i is None:
-            continue
-        observed = np.count_nonzero(flags[i, dates.year == row.year] == 0)
-        if observed != row.reported_days:
+def check_stage_year_flags(history, ids, dates, flags):
+    """Compare every station-year's observed count with its selected source block."""
+    selected = history.loc[history["selected"], ["gauge_id", "year", "reported_days"]].copy()
+    selected["gauge_id"] = selected["gauge_id"].astype(str)
+    selected = selected[selected.gauge_id.isin(ids) & selected.year.isin(dates.year.unique())]
+    if selected.reported_days.isna().any():
+        raise ValueError("Missing reported-day count in stage history")
+    # Pivot also rejects competing selected blocks for the same station-year.
+    expected = selected.pivot(index="gauge_id", columns="year", values="reported_days")
+    years = dates.year
+    expected = expected.reindex(index=ids, columns=years.unique()).astype(float)
+    # The raw table includes this one reviewed reading. The delivered series must not.
+    excluded = pd.Timestamp("2012-03-03")
+    if (
+        "78040" in expected.index
+        and excluded in dates
+        and pd.notna(expected.loc["78040", excluded.year])
+    ):
+        i = expected.index.get_loc("78040")
+        if flags[i, dates.get_loc(excluded)] != 3:
+            raise ValueError("Expected missing stage at 78040 on 2012-03-03")
+        expected.loc["78040", excluded.year] -= 1
+    expected = expected.fillna(0)
+    for year in expected.columns:
+        observed = np.count_nonzero(flags[:, years == year] == 0, axis=1)
+        mismatch = np.flatnonzero(observed != expected[year].to_numpy())
+        if mismatch.size:
             raise ValueError(
-                f"Stage support differs for {row.gauge_id} in {row.year}. "
+                f"Stage support differs for {ids[mismatch[0]]} in {year}. "
                 "Rebuild stage fragments, daily records and fill mask together."
             )
+
+
+def absolute_height(stage: np.ndarray, zero: np.ndarray) -> np.ndarray:
+    """Add the datum in float64 and round only the final elevation to float32."""
+    return (stage.astype(float) / 100 + zero.astype(float)[:, None]).astype("f4")
 
 
 def stage_screen_from_discharge(path, ids, dates, stage, flags, types):
@@ -1019,14 +1041,16 @@ def package_water_level() -> None:
     n_fill, n_zero = int((lvl_flag == 1).sum()), int((lvl_flag == 2).sum())
     print(f"  flagged {n_fill:,} gap-filled and {n_zero:,} zero-replaced gauge-days")
 
-    for path in (_LEVEL_HEIGHTS_FILE, _LEVEL_GTS_HEIGHTS_FILE):
-        history = pd.read_csv(path.parent / "stage_history.csv")
-        check_duplicate_year_flags(history, ws_ids, dates, lvl_flag)
+    history = pd.concat(
+        pd.read_csv(path.parent / "stage_history.csv")
+        for path in (_LEVEL_HEIGHTS_FILE, _LEVEL_GTS_HEIGHTS_FILE)
+    )
+    check_stage_year_flags(history, ws_ids, dates, lvl_flag)
     stage_screen = stage_screen_from_discharge(
         OUTPUT_DIR / "camels_ru_discharge.nc", ws_ids, dates, lvl_cm, lvl_flag, gauge_type
     )
     # Calculated elevation (m) = stage (cm) / 100 + zero-post (m)
-    lvl_mbs = (lvl_cm / 100.0) + gauge_zero_m[:, np.newaxis]
+    lvl_mbs = absolute_height(lvl_cm, gauge_zero_m)
 
     ds = xr.Dataset(
         {
@@ -1045,7 +1069,7 @@ def package_water_level() -> None:
             ),
             "water_level_mbs": (
                 ["gauge_id", "time"],
-                lvl_mbs.astype(np.float32),
+                lvl_mbs,
                 {
                     "long_name": "Daily elevation using the screened gauge zero",
                     "units": "m",

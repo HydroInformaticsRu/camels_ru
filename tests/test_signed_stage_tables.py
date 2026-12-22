@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.signed_stage_tables import reversions  # noqa: E402
@@ -19,5 +20,26 @@ def test_reversions():
     np.testing.assert_array_equal(flags[0], [0, 0, 1, 3, 3])
 
 
+def test_reviewed_exclusion():
+    from scripts.signed_stage_tables import apply_reviewed_exclusion
+
+    dates = pd.date_range("2012-03-02", periods=3)
+    for label in (
+        "signed-stage-qc-candidate",
+        "stage-history-candidate",
+        "ais-token-candidate",
+        "1.0.1",
+    ):
+        stage = np.array([[218.0, -6000.0, 291.0]])
+        flags = np.zeros_like(stage, dtype="i1")
+        for earlier in (None, "1.0", "signed-stage-candidate"):
+            apply_reviewed_exclusion(earlier, np.array(["78040"]), dates, stage, flags)
+            assert stage[0, 1] == -6000 and flags[0, 1] == 0
+        apply_reviewed_exclusion(label, np.array(["78040"]), dates, stage, flags)
+        np.testing.assert_array_equal(stage, [[218, np.nan, 291]])
+        np.testing.assert_array_equal(flags, [[0, 3, 0]])
+
+
 if __name__ == "__main__":
+    test_reviewed_exclusion()
     test_reversions()

@@ -31,6 +31,12 @@ def reversions(ids, stage, flags):
     return table.loc[bad.any(1)].sort_values("gauge_id")
 
 
+def apply_reviewed_exclusion(version, ids, dates, stage, flags):
+    """Replay the Don exclusion only for products that incorporate that decision."""
+    if version in (stage_qc.VERSION, "stage-history-candidate", "ais-token-candidate", "1.0.1"):
+        stage_qc.mask_source_error(ids, dates, stage, flags)
+
+
 def main():
     """Verify packaged arrays and write the stage-dependent audit tables."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -50,12 +56,7 @@ def main():
             raw, _ = rebuild.merge(args.fragments, ids, types)
         stage, flags = rebuild.before_range_check(raw, types)
         rev = reversions(ids, stage, flags)
-        if getattr(ds, "dataset_version", None) in (
-            stage_qc.VERSION,
-            "stage-history-candidate",
-            "ais-token-candidate",
-        ):
-            stage_qc.mask_source_error(ids, rebuild.DATES, stage, flags)
+        apply_reviewed_exclusion(getattr(ds, "dataset_version", None), ids, rebuild.DATES, stage, flags)
         np.testing.assert_array_equal(stage, ds["water_level_cm"][:].filled(np.nan))
         np.testing.assert_array_equal(flags, ds["quality_flag"][:].data)
         screen = ds["stage_discharge_screen"][:].data
