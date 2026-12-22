@@ -1,12 +1,12 @@
 center,median,q25,q75,n,n_missing_pairs,panel
-2.4995,0.4488955,0.24584275,0.797784,776,0,A_winter_flow_ratio_vs_permafrost
+2.4995,0.448448,0.2451715,0.7934645,775,0,A_winter_flow_ratio_vs_permafrost
 7.5,0.2905765,0.1658045,0.38021075000000004,40,0,A_winter_flow_ratio_vs_permafrost
 15.0,0.25393,0.1735395,0.363311,83,0,A_winter_flow_ratio_vs_permafrost
 25.0,0.259494,0.182099,0.360293,45,0,A_winter_flow_ratio_vs_permafrost
 40.0,0.1961095,0.1264365,0.305112,68,0,A_winter_flow_ratio_vs_permafrost
 60.0,0.1924505,0.13796475,0.24523425000000001,62,0,A_winter_flow_ratio_vs_permafrost
 85.0,0.137838,0.103097,0.197318,43,0,A_winter_flow_ratio_vs_permafrost
-2.4995,0.5351385,0.457716,0.630431,776,0,B_bfi_vs_permafrost
+2.4995,0.534471,0.457696,0.6298025,775,0,B_bfi_vs_permafrost
 7.5,0.5845805,0.5286475,0.647508,40,0,B_bfi_vs_permafrost
 15.0,0.608849,0.536348,0.6662939999999999,83,0,B_bfi_vs_permafrost
 25.0,0.631603,0.572653,0.688958,45,0,B_bfi_vs_permafrost
@@ -16,5 +16,5 @@ center,median,q25,q75,n,n_missing_pairs,panel
 12.4995,202.667,174.267,232.6,85,0,C_half_flow_date_vs_snow
 32.5,194.5335,185.34975,228.933,234,0,C_half_flow_date_vs_snow
 45.0,207.333,197.533,226.0,323,0,C_half_flow_date_vs_snow
-55.0,221.733,211.5,237.867,345,0,C_half_flow_date_vs_snow
+55.0,221.733,211.52474999999998,237.95024999999998,344,0,C_half_flow_date_vs_snow
 80.0,240.358,229.31674999999998,252.18325,130,0,C_half_flow_date_vs_snow

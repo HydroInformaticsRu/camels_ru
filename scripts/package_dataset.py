@@ -41,7 +41,7 @@ LEVEL_DIR = DATA_DIR / "HydroData" / "Level"
 # Per-gauge gap-fill mask (1 = day interpolated in place by ParseAisQData) built by
 # scripts/derive_discharge_fill_mask.py; absent -> gap-fills cannot be flagged (degrade to 0).
 DISCHARGE_FILL_MASK = DATA_DIR / "HydroData" / "discharge_fill_mask.nc"
-# scripts/derive_water_level_fill_mask.py; same degrade-to-unflagged behaviour.
+# Required for stage packaging. Rebuild with scripts/derive_water_level_fill_mask.py.
 WATER_LEVEL_FILL_MASK = DATA_DIR / "HydroData" / "water_level_fill_mask.nc"
 LEVEL_GTS_DIR = DATA_DIR / "HydroData" / "LevelGTS"
 # ERA5-Land aggregation lives on the Russia-wide meteo tree, not the CAMELS-RU one,
@@ -871,42 +871,96 @@ _LEVEL_HEIGHTS_FILE = DATA_DIR / "AisLevelCsv" / "gauge_heights.csv"
 _LEVEL_GTS_HEIGHTS_FILE = DATA_DIR / "AisLevelGTSCsv" / "GTS_heights.csv"
 
 
+def check_inventory_heights(heights: pd.Series, reference: pd.Series) -> pd.Series:
+    """Withhold disagreements at source precision. Never substitute inventory heights."""
+    other = reference.reindex(heights.index).round(2)
+    return heights.mask(other.notna() & heights.round(2).ne(other))
+
+
 def _load_gauge_zero_heights() -> dict[str, float]:
-    """Load per-gauge zero-post elevations (m above BHS-77) from both source tables.
+    """Require the conservative annual-header calculation, not legacy first-file heights."""
+    if __package__:
+        from .ParseAisHData import history_heights
+    else:
+        from ParseAisHData import history_heights
 
-    Returns a single merged ``{gauge_id: height_m}`` mapping covering both the
-    river network (``AisLevelCsv/gauge_heights.csv``) and the reservoir /
-    hydropower network (``AisLevelGTSCsv/GTS_heights.csv``). Gauges missing
-    from both tables are absent from the dict and receive NaN downstream.
-    """
-    heights: dict[str, float] = {}
+    rows = []
     for path in (_LEVEL_HEIGHTS_FILE, _LEVEL_GTS_HEIGHTS_FILE):
-        if not path.exists():
-            continue
-        df = pd.read_csv(path)
-        # Unnamed index column in gauge_heights.csv vs. named gauge_id in GTS_heights.csv
-        id_col = "gauge_id" if "gauge_id" in df.columns else df.columns[0]
-        for gid, h in zip(df[id_col].astype(str), df["height"], strict=False):
-            if pd.notna(h):
-                heights[gid] = float(h)
-    return heights
+        history = pd.read_csv(path.parent / "stage_history.csv")
+        rows.append(history_heights(history).height)
+    heights = pd.concat(rows, verify_integrity=True).astype(float).round(2)
+    gauges = (
+        gpd.read_file(
+            GEOM_DIR / "camels_gauges.gpkg", columns=["gauge_id", "height"], ignore_geometry=True
+        )
+        .astype({"gauge_id": int})
+        .set_index("gauge_id", verify_integrity=True)
+    )
+    valid = check_inventory_heights(heights, gauges.height).dropna()
+    return {str(gid): float(h) for gid, h in valid.items()}
 
 
-def _load_stage_discharge_screen(ws_ids: list[str]) -> np.ndarray:
-    """Per-gauge stage--discharge consistency screen, aligned to the release gauge axis.
+def check_stage_year_flags(history, ids, dates, flags):
+    """Compare every station-year's observed count with its selected source block."""
+    selected = history.loc[history["selected"], ["gauge_id", "year", "reported_days"]].copy()
+    selected["gauge_id"] = selected["gauge_id"].astype(str)
+    selected = selected[selected.gauge_id.isin(ids) & selected.year.isin(dates.year.unique())]
+    if selected.reported_days.isna().any():
+        raise ValueError("Missing reported-day count in stage history")
+    # Pivot also rejects competing selected blocks for the same station-year.
+    expected = selected.pivot(index="gauge_id", columns="year", values="reported_days")
+    years = dates.year
+    expected = expected.reindex(index=ids, columns=years.unique()).astype(float)
+    # The raw table includes this one reviewed reading. The delivered series must not.
+    excluded = pd.Timestamp("2012-03-03")
+    if (
+        "78040" in expected.index
+        and excluded in dates
+        and pd.notna(expected.loc["78040", excluded.year])
+    ):
+        i = expected.index.get_loc("78040")
+        if flags[i, dates.get_loc(excluded)] != 3:
+            raise ValueError("Expected missing stage at 78040 on 2012-03-03")
+        expected.loc["78040", excluded.year] -= 1
+    expected = expected.fillna(0)
+    for year in expected.columns:
+        observed = np.count_nonzero(flags[:, years == year] == 0, axis=1)
+        mismatch = np.flatnonzero(observed != expected[year].to_numpy())
+        if mismatch.size:
+            raise ValueError(
+                f"Stage support differs for {ids[mismatch[0]]} in {year}. "
+                "Rebuild stage fragments, daily records and fill mask together."
+            )
 
-    Produced by ``scripts/stage_discharge_consistency.py`` from the released discharge
-    and water-level series. Absent on a cold build (that script reads the packaged
-    files), in which case every gauge is reported as not assessed; rerun the script
-    and repackage to populate it.
-    """
-    src = DATA_DIR / "HydroData" / "stage_discharge_screen.nc"
-    if not src.exists():
-        print(f"  WARNING: {src.name} missing — stage_discharge_screen set to -1 (not assessed)")
-        return np.full(len(ws_ids), -1, dtype=np.int8)
-    with xr.open_dataset(src) as ds:
-        screen = ds["stage_discharge_screen"].to_series()
-    return screen.reindex(ws_ids).fillna(-1).to_numpy().astype(np.int8)
+
+def absolute_height(stage: np.ndarray, zero: np.ndarray) -> np.ndarray:
+    """Add the datum in float64 and round only the final elevation to float32."""
+    return (stage.astype(float) / 100 + zero.astype(float)[:, None]).astype("f4")
+
+
+def stage_screen_from_discharge(path, ids, dates, stage, flags, types):
+    """Compute the observed-only screen from the paired files of this build."""
+    from utils.release_io import open_release_dataset
+
+    if __package__:
+        from .stage_discharge_consistency import OPEN_WATER_MONTHS, WEAK, rho_for
+    else:
+        from stage_discharge_consistency import OPEN_WATER_MONTHS, WEAK, rho_for
+
+    with open_release_dataset(path) as ds:
+        if list(ds.gauge_id.values.astype(str)) != ids or not dates.equals(
+            pd.DatetimeIndex(ds.time.values)
+        ):
+            raise ValueError("Discharge and stage axes differ")
+        q = ds.discharge_m3s.values
+        paired = (ds.quality_flag.values == 0) & (flags == 0)
+    paired &= np.isfinite(q) & np.isfinite(stage) & dates.month.isin(OPEN_WATER_MONTHS)
+    result = np.full(len(ids), -1, dtype="i1")
+    for i in np.flatnonzero(types == 0):
+        rho, _ = rho_for(q[i], stage[i], paired[i])
+        if np.isfinite(rho):
+            result[i] = int(rho < WEAK)
+    return result
 
 
 def package_water_level() -> None:
@@ -914,11 +968,11 @@ def package_water_level() -> None:
 
     Produces a single ``gauge × time`` NetCDF mirroring the discharge layout:
 
-    - ``water_level_cm``: stage above gauge zero-post (native AIS GMVO ``lvl_sm``)
-    - ``water_level_mbs``: absolute elevation in meters above BHS-77, computed as
+    - ``water_level_cm``: signed stage relative to gauge zero-post (native AIS GMVO ``lvl_sm``)
+    - ``water_level_mbs``: calculated elevation in metres, computed as
       ``water_level_cm / 100 + gauge_zero_m``; NaN for gauges without a
       known zero-post elevation
-    - ``gauge_zero_m`` (per-gauge 1D): zero-post elevation in m above BHS-77
+    - ``gauge_zero_m`` (per-gauge 1D): screened zero-post elevation in m
     - ``gauge_type`` (per-gauge 1D): 0 = river, 1 = reservoir / hydropower
 
     No A–F quality grading is applied to water-level data; users should assess
@@ -940,7 +994,6 @@ def package_water_level() -> None:
     n_gauges = len(ws_ids)
 
     heights = _load_gauge_zero_heights()
-    stage_screen = _load_stage_discharge_screen(ws_ids)
 
     lvl_cm = np.full((n_gauges, n_dates), np.nan, dtype=np.float32)
     gauge_zero_m = np.full(n_gauges, np.nan, dtype=np.float32)
@@ -973,6 +1026,8 @@ def package_water_level() -> None:
 
     # Provenance: revert interpolations that do not bridge observed days (same rule as
     # discharge), then flag 0 observed / 1 gap-filled / 2 zero-replaced / 3 missing.
+    if not WATER_LEVEL_FILL_MASK.exists():
+        raise FileNotFoundError("Regenerate the stage fill mask before packaging")
     mask = _load_fill_mask(ws_ids, dates, WATER_LEVEL_FILL_MASK)
     present = ~np.isnan(lvl_cm)
     filled = (mask == 1) & present
@@ -986,8 +1041,16 @@ def package_water_level() -> None:
     n_fill, n_zero = int((lvl_flag == 1).sum()), int((lvl_flag == 2).sum())
     print(f"  flagged {n_fill:,} gap-filled and {n_zero:,} zero-replaced gauge-days")
 
-    # Absolute elevation (m above BHS-77) = stage (cm) / 100 + zero-post (m)
-    lvl_mbs = (lvl_cm / 100.0) + gauge_zero_m[:, np.newaxis]
+    history = pd.concat(
+        pd.read_csv(path.parent / "stage_history.csv")
+        for path in (_LEVEL_HEIGHTS_FILE, _LEVEL_GTS_HEIGHTS_FILE)
+    )
+    check_stage_year_flags(history, ws_ids, dates, lvl_flag)
+    stage_screen = stage_screen_from_discharge(
+        OUTPUT_DIR / "camels_ru_discharge.nc", ws_ids, dates, lvl_cm, lvl_flag, gauge_type
+    )
+    # Calculated elevation (m) = stage (cm) / 100 + zero-post (m)
+    lvl_mbs = absolute_height(lvl_cm, gauge_zero_m)
 
     ds = xr.Dataset(
         {
@@ -995,26 +1058,24 @@ def package_water_level() -> None:
                 ["gauge_id", "time"],
                 lvl_cm,
                 {
-                    "long_name": "Daily water level (stage above gauge zero-post)",
+                    "long_name": "Daily water level (signed stage relative to gauge zero-post)",
                     "units": "cm",
                     "source": "AIS GMVO / Roshydromet",
                     "comment": (
                         "Relative stage reading in centimetres, measured from the "
-                        "gauge zero-post as reported by AIS GMVO. For absolute "
-                        "elevation above BHS-77 use water_level_mbs."
+                        "gauge zero-post as reported by AIS GMVO. Negative stage is permitted."
                     ),
                 },
             ),
             "water_level_mbs": (
                 ["gauge_id", "time"],
-                lvl_mbs.astype(np.float32),
+                lvl_mbs,
                 {
-                    "long_name": "Daily water level (absolute elevation, BHS-77)",
+                    "long_name": "Daily elevation using the screened gauge zero",
                     "units": "m",
                     "source": "AIS GMVO / Roshydromet + gauge_heights",
                     "comment": (
-                        "Absolute water-surface elevation in metres above the "
-                        "Baltic Height System 1977 (BHS-77), computed as "
+                        "Calculated water-surface elevation in metres, computed as "
                         "water_level_cm / 100 + gauge_zero_m. NaN where the "
                         "zero-post elevation is unknown."
                     ),
@@ -1024,7 +1085,7 @@ def package_water_level() -> None:
                 ["gauge_id"],
                 gauge_zero_m,
                 {
-                    "long_name": "Elevation of the gauge zero-post (BHS-77)",
+                    "long_name": "Screened gauge zero-post elevation",
                     "units": "m",
                     "source": "AIS GMVO gauge_heights.csv + GTS_heights.csv",
                 },
@@ -1040,9 +1101,7 @@ def package_water_level() -> None:
                         "0 = observed (gauge-reported). 1 = gap-filled (a gap of at most "
                         "6 days, 15 for reservoir gauges, bounded by observations on both "
                         "sides and interpolated in place with a second-order polynomial). "
-                        "2 = a reported stage of exactly 0 cm replaced by the day-of-year "
-                        "median of the gauge (the AIS GMVO export uses 0 for missing at some "
-                        "gauges; a genuine zero stage is indistinguishable). 3 = missing. "
+                        "2 = parsed zero replaced, including dry and frozen codes. 3 = missing. "
                         "Filter to flag == 0 for a strict observed-only series."
                     ),
                 },
@@ -1094,7 +1153,7 @@ def package_water_level() -> None:
             "Conventions": "CF-1.8",
             "source": "AIS GMVO / Roshydromet",
             "period": f"{PERIOD_START} to {PERIOD_END}",
-            "datum": "Baltic Height System 1977 (BHS-77)",
+            "datum": "Screened AIS station zero. Disputed elevations are withheld.",
             "grading": (
                 "No A-F quality grade is assigned to water-level data; "
                 "users should assess per-gauge completeness before use."
@@ -1102,8 +1161,8 @@ def package_water_level() -> None:
             "gap_fill_method": (
                 "Second-order polynomial interpolation of gaps of at most 6 days "
                 "(river gauges) or 15 days (reservoir/hydropower gauges) bounded by "
-                "observations on both sides; longer gaps retained as NaN. Zero stage "
-                "readings replaced by the day-of-year median. Both are flagged in "
+                "observations on both sides. Parsed zeros use calendar-date medians "
+                "or interpolation. Both are flagged in "
                 "quality_flag (1 and 2)."
             ),
             "quality_flag_values": "0=observed, 1=gap_filled, 2=zero_replaced, 3=missing",
@@ -1259,8 +1318,8 @@ def main() -> None:
     package_readme()
     package_boundaries()
     package_attributes()
-    package_water_level()
     package_discharge()
+    package_water_level()
     forcing_notes = package_forcing()
 
     # Stage 2: quality grading (reads Compound/by_grade/, writes year_grades + gauge_summary)

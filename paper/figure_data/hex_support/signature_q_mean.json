@@ -1706,7 +1706,7 @@
       "n_total": 6,
       "n_valid": 6,
       "n_missing": 0,
-      "value": 0.8501945
+      "value": 0.8484715
     },
     {
       "hex_id": "-34:19",
@@ -1916,7 +1916,7 @@
       "n_total": 3,
       "n_valid": 3,
       "n_missing": 0,
-      "value": 1.02463
+      "value": 0.878584
     },
     {
       "hex_id": "-35:27",

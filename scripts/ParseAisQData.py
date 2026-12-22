@@ -18,11 +18,13 @@ def mp_ais_discharge(discharge_file: Path) -> dict:
 
 
 def interpolate_discharge(file: Path, column: str = "q_cms") -> None:
-    """Set negatives to NaN, then polynomial-interpolate short gaps."""
+    """Preserve signed observations and reject negative interpolation estimates."""
     df = pd.read_csv(file, index_col="date", parse_dates=True)
     df = df[~df.index.duplicated(keep="first")]
-    df.loc[df[column] < 0, column] = np.nan  # before filling, so no fill is anchored on a negative
-    df[column] = fill_short_gaps(df[column])
+    missing = df[column].isna()
+    if missing.any() and (~missing).sum() >= 3:
+        df[column] = fill_short_gaps(df[column])
+        df.loc[missing & df[column].lt(0), column] = np.nan
     df.to_csv(file)
 
 
@@ -46,7 +48,7 @@ if __name__ == "__main__":
         column_variable="q_cms",
     )
 
-    # Step 3: interpolate short gaps and clamp negatives
+    # Step 3: interpolate short gaps without altering signed observations
     files = list(DISCHARGE_OUT_DIR.glob("*.csv"))
     for file in tqdm(files, desc="Interpolating discharge files"):
         interpolate_discharge(file)
