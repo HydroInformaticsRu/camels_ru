@@ -12,6 +12,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -50,6 +51,31 @@ class GRDCStation:
     file_path: str
 
 
+def _catchment_area(value: str) -> float | None:
+    """GRDC area is optional and usable only when positive."""
+    try:
+        area = float(value)
+    except ValueError:
+        return None
+    return area if area > 0 else None
+
+
+def _daily_rows(lines: Iterator[str]) -> list[tuple[str, float]]:
+    """Read date and discharge, skipping invalid values and the GRDC missing code."""
+    rows = []
+    for line in lines:
+        parts = line.split(";")
+        if len(parts) < 3:
+            continue
+        try:
+            value = float(parts[2].strip())
+        except ValueError:
+            continue
+        if value != -999.0:
+            rows.append((parts[0].strip(), value))
+    return rows
+
+
 def parse_grdc_file(path: Path) -> GRDCStation | None:
     """Parse a single GRDC daily discharge file.
 
@@ -62,56 +88,32 @@ def parse_grdc_file(path: Path) -> GRDCStation | None:
         GRDCStation or None if parsing fails or file has no data.
     """
     meta: dict[str, str] = {}
-    data_rows: list[tuple[str, float]] = []
-
+    lat = lon = 0.0
+    area_km2 = None
     with open(path, encoding="latin-1") as fh:
-        in_data = False
         for raw_line in fh:
-            line = raw_line.strip().rstrip("\r")
-            if not in_data:
-                if line.startswith("# GRDC-No.:"):
-                    meta["grdc_no"] = line.split(":", 1)[1].strip()
-                elif line.startswith("# River:"):
-                    meta["river"] = line.split(":", 1)[1].strip()
-                elif line.startswith("# Station:"):
-                    meta["station"] = line.split(":", 1)[1].strip()
-                elif line.startswith("# Country:"):
-                    meta["country"] = line.split(":", 1)[1].strip()
-                elif line.startswith("# Latitude"):
-                    try:
-                        meta["lat"] = float(line.split(":", 1)[1].strip())
-                    except ValueError:
-                        return None
-                elif line.startswith("# Longitude"):
-                    try:
-                        meta["lon"] = float(line.split(":", 1)[1].strip())
-                    except ValueError:
-                        return None
-                elif line.startswith("# Catchment area"):
-                    try:
-                        val = float(line.split(":", 1)[1].strip())
-                        meta["area_km2"] = val if val > 0 else None
-                    except ValueError:
-                        meta["area_km2"] = None
-                elif line.startswith("# Time series:"):
-                    meta["time_series_range"] = line.split(":", 1)[1].strip()
-                elif line.startswith("YYYY-MM-DD"):
-                    in_data = True
-            else:
-                parts = line.split(";")
-                if len(parts) >= 3:
-                    date_str = parts[0].strip()
-                    try:
-                        val = float(parts[2].strip())
-                        if val != -999.0:
-                            data_rows.append((date_str, val))
-                    except ValueError:
-                        continue
+            line = raw_line.strip()
+            if line.startswith("YYYY-MM-DD"):
+                break
+            key, separator, value = line.partition(":")
+            try:
+                if key.startswith("# Latitude"):
+                    lat = float(value)
+                elif key.startswith("# Longitude"):
+                    lon = float(value)
+                elif key.startswith("# Catchment area"):
+                    area_km2 = _catchment_area(value)
+                elif separator:
+                    meta[key] = value.strip()
+            except ValueError:
+                return None
 
-    if not data_rows or "grdc_no" not in meta:
+        data_rows = _daily_rows(fh)
+
+    if not data_rows or "# GRDC-No." not in meta:
         return None
 
-    dates, values = zip(*data_rows)
+    dates, values = zip(*data_rows, strict=True)
     discharge = pd.Series(
         values,
         index=pd.to_datetime(dates),
@@ -120,17 +122,37 @@ def parse_grdc_file(path: Path) -> GRDCStation | None:
     )
 
     return GRDCStation(
-        grdc_no=meta.get("grdc_no", ""),
-        river=meta.get("river", ""),
-        station=meta.get("station", ""),
-        country=meta.get("country", ""),
-        lat=float(meta.get("lat", 0)),
-        lon=float(meta.get("lon", 0)),
-        area_km2=meta.get("area_km2"),
-        time_series_range=meta.get("time_series_range", ""),
+        grdc_no=meta["# GRDC-No."],
+        river=meta.get("# River", ""),
+        station=meta.get("# Station", ""),
+        country=meta.get("# Country", ""),
+        lat=lat,
+        lon=lon,
+        area_km2=area_km2,
+        time_series_range=meta.get("# Time series", ""),
         discharge=discharge,
         file_path=str(path),
     )
+
+
+def _count_country_stations(files: list[Path], country: str) -> int:
+    """Count distinct archive IDs, including series with no usable study-period data."""
+    country_ids: set[str] = set()
+    for f in files:
+        try:
+            with open(f, encoding="cp1252", errors="ignore") as fh:
+                head = fh.read(3000)
+        except OSError:
+            continue
+        grdc_no = file_country = None
+        for line in head.split("\n"):
+            if "GRDC-No." in line and ":" in line:
+                grdc_no = line.split(":")[1].strip()
+            elif "Country:" in line:
+                file_country = line.split(":")[1].strip()
+        if file_country == country and grdc_no:
+            country_ids.add(grdc_no)
+    return len(country_ids)
 
 
 def load_grdc_stations(grdc_dir: Path, country: str = "RU") -> tuple[list[GRDCStation], int]:
@@ -147,25 +169,7 @@ def load_grdc_stations(grdc_dir: Path, country: str = "RU") -> tuple[list[GRDCSt
     all_files = sorted(grdc_dir.rglob("*_Q_Day.Cmd.txt"))
     print(f"Found {len(all_files)} GRDC files")
 
-    # Inventory count from the file headers: the full parse below returns None for
-    # stations whose series ends before the study period, but they are still
-    # stations of the archive (the manuscript's "792 Russian stations").
-    country_ids: set[str] = set()
-    for f in all_files:
-        try:
-            with open(f, encoding="cp1252", errors="ignore") as fh:
-                head = fh.read(3000)
-        except OSError:
-            continue
-        grdc_no = file_country = None
-        for line in head.split("\n"):
-            if "GRDC-No." in line and ":" in line:
-                grdc_no = line.split(":")[1].strip()
-            elif "Country:" in line:
-                file_country = line.split(":")[1].strip()
-        if file_country == country and grdc_no:
-            country_ids.add(grdc_no)
-    n_country = len(country_ids)
+    n_country = _count_country_stations(all_files, country)
 
     stations = []
     for f in all_files:
@@ -218,14 +222,14 @@ def match_grdc_to_camels(
 
     def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
         """Haversine distance in km between two points."""
-        R = 6371.0
+        radius_km = 6371.0
         dlat = np.radians(lat2 - lat1)
         dlon = np.radians(lon2 - lon1)
         a = (
             np.sin(dlat / 2) ** 2
             + np.cos(np.radians(lat1)) * np.cos(np.radians(lat2)) * np.sin(dlon / 2) ** 2
         )
-        return R * 2 * np.arctan2(np.sqrt(a), np.sqrt(1 - a))
+        return radius_km * 2 * np.arctan2(np.sqrt(a), np.sqrt(1 - a))
 
     matches = []
     for st in grdc_stations:
@@ -432,15 +436,18 @@ def main() -> None:
     print(f"Matched station pairs:  {len(results_df)}")
     print(f"With sufficient overlap: {len(valid)}")
     if len(valid) > 0:
-        print(
-            f"\nCorrelation (r):  median={valid['r'].median():.3f}  mean={valid['r'].mean():.3f}  range=[{valid['r'].min():.3f}, {valid['r'].max():.3f}]"
-        )
-        print(
-            f"NSE:              median={valid['nse'].median():.3f}  mean={valid['nse'].mean():.3f}  range=[{valid['nse'].min():.3f}, {valid['nse'].max():.3f}]"
-        )
-        print(
-            f"PBIAS (%):        median={valid['pbias'].median():.1f}  mean={valid['pbias'].mean():.1f}  range=[{valid['pbias'].min():.1f}, {valid['pbias'].max():.1f}]"
-        )
+        print()
+        for column, label, precision in (
+            ("r", "Correlation (r)", 3),
+            ("nse", "NSE", 3),
+            ("pbias", "PBIAS (%)", 1),
+        ):
+            values = valid[column]
+            print(
+                f"{label + ':':18}median={values.median():.{precision}f}  "
+                f"mean={values.mean():.{precision}f}  "
+                f"range=[{values.min():.{precision}f}, {values.max():.{precision}f}]"
+            )
         print(f"RMSE (m³/s):      median={valid['rmse'].median():.1f}  mean={valid['rmse'].mean():.1f}")
         print("\nPer-station results:")
         for _, row in valid.iterrows():
