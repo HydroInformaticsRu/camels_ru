@@ -95,16 +95,16 @@ def parse_grdc_file(path: Path) -> GRDCStation | None:
             line = raw_line.strip()
             if line.startswith("YYYY-MM-DD"):
                 break
-            key, separator, value = line.partition(":")
+            fields = line.split(":", 1)
             try:
-                if key.startswith("# Latitude"):
-                    lat = float(value)
-                elif key.startswith("# Longitude"):
-                    lon = float(value)
-                elif key.startswith("# Catchment area"):
-                    area_km2 = _catchment_area(value)
-                elif separator:
-                    meta[key] = value.strip()
+                if line.startswith("# Latitude"):
+                    lat = float(fields[1].strip())
+                elif line.startswith("# Longitude"):
+                    lon = float(fields[1].strip())
+                elif line.startswith("# Catchment area"):
+                    area_km2 = _catchment_area(fields[1].strip())
+                elif len(fields) == 2:
+                    meta[fields[0]] = fields[1].strip()
             except ValueError:
                 return None
 
