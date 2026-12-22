@@ -58,7 +58,9 @@ candidate="$out/CAMELS_RU_stage_history_candidate"
 pixi run --as-is python scripts/rebuild_stage_history.py --ais /media/dmbrmv/ssd_2tb/Russia/AISxls --parent "$parent" --inventory /media/dmbrmv/ssd_2tb/CAMELS_RU/geometry/camels_gauges.gpkg --output "$out" --workers 8
 pixi run --as-is python scripts/signed_stage_tables.py --release-dir "$candidate" --fragments "$out/fragments" --output "$out/tables"
 pixi run --as-is python scripts/verify_discharge_grades.py --release "$candidate" --output "$out/grades" --workers 8
-pixi run --as-is python scripts/verify_macros.py --release-dir "$candidate"
+if [ -f paper/overleaf/macros.tex ]; then
+    pixi run --as-is python scripts/verify_macros.py --release-dir "$candidate"
+fi
 ```
 
 The manuscript verifier reads the checked-in diagnostic tables. Compare the four regenerated tables to their namesakes in this directory. The old first-block replay remains available for reproduction of the earlier signed candidate only.

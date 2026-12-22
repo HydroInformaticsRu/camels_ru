@@ -6,7 +6,7 @@ on full grade parity with ``camels_ru_year_grades.csv``). The census is therefor
 an aggregation of the shipped evidence, not an independent recomputation path
 that can drift from it.
 
-Writes ``paper/tables/flag_frequencies.csv`` (flag, n_assessed_years, n_years,
+Writes ``validation/tables/flag_frequencies.csv`` (flag, n_assessed_years, n_years,
 share_pct), read by ``scripts/verify_macros.py`` and rendered in
 ``tables/quality_flags.tex``.
 
@@ -19,7 +19,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parents[1]
 FLAGS = REPO / "release" / "CAMELS_RU_v1.0" / "camels_ru_year_flags.csv"
-OUT = REPO / "paper" / "tables" / "flag_frequencies.csv"
+OUT = REPO / "validation" / "tables" / "flag_frequencies.csv"
 
 
 def main() -> None:

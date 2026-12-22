@@ -7,7 +7,7 @@ and ERA5-Land air temperature for a random sample of Analysis-set catchments in 
 bands with BOTH branches and reports the difference, so the manuscript can state the size of
 the edge effect instead of asserting that it is negligible.
 
-Writes ``paper/tables/aggregation_sensitivity.csv`` (one row per band), which
+Writes ``validation/tables/aggregation_sensitivity.csv`` (one row per band), which
 ``scripts/verify_macros.py`` locks to the manuscript macros.
 
 Run: pixi run python scripts/aggregation_sensitivity.py [--year 2015] [--n 100] [--seed 1996]
@@ -30,7 +30,7 @@ from src.utils.paper_analysis_scope import paper_analysis_inclusion_mask  # noqa
 
 GEOM = ROOT / "data" / "CAMELS_RU" / "geometry" / "camels_watersheds.gpkg"
 GRIDS = ROOT / "data" / "Russia" / "MeteoData" / "ParsedMonthly"
-OUT = ROOT / "paper" / "tables" / "aggregation_sensitivity.csv"
+OUT = ROOT / "validation" / "tables" / "aggregation_sensitivity.csv"
 # Per-product weight cache: without it the fractional weights of the weighted branch are
 # recomputed 12x per product per catchment, which multiplied the >5000 km2 band's cost
 # roughly tenfold (a 2.44M km2 basin's weights take tens of minutes to compute once).

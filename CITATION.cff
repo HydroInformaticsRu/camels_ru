@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use this code, please cite it as below. The dataset itself has a separate record (see README)."
+message: "Cite this software using the commit you ran. Cite the dataset separately using its version DOI."
 type: software
 title: "CAMELS-RU processing code"
 license: MIT
@@ -9,33 +9,9 @@ authors:
     given-names: Dmitrii V.
     orcid: "https://orcid.org/0000-0003-2682-8722"
     affiliation: "International Center for Corporate Data Analysis, Astana, Kazakhstan"
-  - family-names: Maximov
-    given-names: Yury
-    affiliation: "International Center for Corporate Data Analysis, Astana, Kazakhstan"
-  - family-names: Tsyplenkov
-    given-names: Anatoly
-    affiliation: "Water Problems Institute, Russian Academy of Sciences, Moscow, Russia"
-  - family-names: Moreido
-    given-names: Vsevolod
-    affiliation: "Water Problems Institute, Russian Academy of Sciences, Moscow, Russia"
 keywords:
   - CAMELS
   - large-sample hydrology
   - Russia
   - discharge
   - catchment attributes
-preferred-citation:
-  type: article
-  title: "CAMELS-RU: hydrometeorological time series and catchment attributes for 3353 Russian catchments, 2008–2023"
-  journal: "Earth System Science Data"
-  year: 2026
-  notes: "Manuscript in preparation for submission; not a published article."
-  authors:
-    - family-names: Abramov
-      given-names: Dmitrii V.
-    - family-names: Maximov
-      given-names: Yury
-    - family-names: Tsyplenkov
-      given-names: Anatoly
-    - family-names: Moreido
-      given-names: Vsevolod

@@ -22,8 +22,8 @@ from utils.release_io import open_release_dataset
 
 REPO = Path(__file__).resolve().parents[1]
 RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
-PAIRS_CSV = REPO / "paper" / "tables" / "nested_mass_balance.csv"
-STRAT_CSV = REPO / "paper" / "tables" / "nested_stratification.csv"
+PAIRS_CSV = REPO / "validation" / "tables" / "nested_mass_balance.csv"
+STRAT_CSV = REPO / "validation" / "tables" / "nested_stratification.csv"
 STRAT_TEX = REPO / "paper" / "overleaf" / "tables" / "nested_stratification.tex"
 MIN_COMMON_DAYS = 2000
 RATIO_BANDS = [(0.0, 2.0, r"$\le 2$"), (2.0, 5.0, "2 to 5"), (5.0, np.inf, "$> 5$")]
@@ -37,7 +37,7 @@ connectivity. Storage, routing, withdrawals, losses and noncontiguous sampling c
 alter volume ordering; non-exceedances ($V_{dn}/V_{up}\le 1$) are diagnostic flags,
 not proof of error. Larger area ratios make exceedance less informative. Shares are
 rounded independently and need not sum to 100. Per-pair results ship in
-\texttt{paper/tables/nested\_mass\_balance.csv}.}
+\texttt{validation/tables/nested\_mass\_balance.csv}.}
 \label{tab:nested_stratification}
 \small
 \begin{tabular}{@{}lrrrr@{}}
@@ -91,6 +91,7 @@ def write_stratified(df: pd.DataFrame) -> None:
             f"{r['n_violations']} & {r['fail_pct']:.1f}\\% \\\\\n"
         )
     lines.append(TABLE_FOOTER)
+    STRAT_TEX.parent.mkdir(parents=True, exist_ok=True)
     STRAT_TEX.write_text("".join(lines))
     print(f"wrote {STRAT_TEX.relative_to(REPO)}")
 

@@ -2,9 +2,9 @@
 
 [![Code license: MIT](https://img.shields.io/badge/Code-MIT-blue.svg)](LICENSE)
 
-Processing code, scientific analyses, and manuscript assets for a hydroclimatic
-dataset of **3,353 Russian catchments**, covering 2008–2023. The data-description
-manuscript is being prepared for *Earth System Science Data* (ESSD).
+Processing and validation code for **3,353 Russian catchments** covering 2008–2023.
+[Download CAMELS-RU v1.0.1 from Zenodo](https://doi.org/10.5281/zenodo.25504706)
+or read the [dataset description](https://doi.org/10.5194/essd-2026-847).
 
 ## Dataset
 
@@ -23,30 +23,22 @@ is Grade A. The release-default configuration evaluates 16 of the 21 defined fla
 types. Coverage, interpolation provenance, and application-specific checks remain
 necessary regardless of grade.
 
-## Data access and release status
+## Data and metadata
 
-Data files are not stored in Git. The reserved dataset identifier is
-[10.5281/zenodo.22132299](https://doi.org/10.5281/zenodo.22132299); anonymous access
-and uploaded-file parity have not yet been verified for submission. This README
-does not announce a public release or a publication date.
+Use the [v1.0.1 release](https://doi.org/10.5281/zenodo.25504706) for new analyses.
+It restores signed observations, recovers omitted water levels and updates grades
+and signatures. Relative stage is available at 523 stations where the vertical
+reference or series selection is uncertain and elevation is withheld. The
+reported signs of 811 negative discharges are preserved. Reverse flow remains
+unconfirmed. See the [validation notes](validation/) for scope and checks.
 
-The frozen numerical baseline is `CAMELS_RU_v1.0`. A separate, unpublished
-`CAMELS_RU_v1.1_cf19` candidate adds station coordinates and metadata while
-preserving the existing numerical values. Its three NetCDF files pass strict
-CF-1.9 checks. See the [validation record](paper/metadata/VALIDATION.md),
-[candidate README](paper/metadata/README_v1.1_cf19.md), and
-[changelog](paper/metadata/CHANGELOG_v1.1_cf19.md).
-
-For reuse, consult:
-
-- [Signature crosswalk](paper/metadata/signature_crosswalk.json): definitions,
-  thresholds, annual aggregation, missing-date handling, and qualified comparisons
-  with other CAMELS datasets. Names alone do not establish equivalence.
-- [Attribute metadata](paper/metadata/hydroatlas_metadata.json): units and spatial
-  support, including eleven invalid categorical-code means (`*_smj`) that must be
-  excluded from analysis. The other fields retain their documented qualifications.
-- [Loading example](examples/load_camels_ru.py): supports both `gauge_id` and
-  `station` NetCDF dimensions and uses the metadata above.
+- [Signature crosswalk](metadata/signature_crosswalk.json) documents definitions,
+  thresholds, annual aggregation and missing-date handling.
+- [Attribute metadata](metadata/hydroatlas_metadata.json) documents units and
+  spatial support. Exclude the eleven invalid averages of categorical codes
+  (`*_smj`) from analysis.
+- [Loading example](examples/load_camels_ru.py) supports both `gauge_id` and
+  `station` NetCDF dimensions and applies the attribute exclusions.
 
 ## Installation and checks
 
@@ -65,14 +57,13 @@ not require executing notebooks or rebuilding the dataset. Processing scripts ha
 separate input requirements, documented in their command-line help and source.
 Raw source products and the locally configured `data/` directory are not included.
 
-Once the baseline package is available under `release/CAMELS_RU_v1.0/`:
+To check a download, extract `CAMELS_RU_v1.0.1.zip` under `release/` and run
+the following commands from the repository root.
 
 ```bash
-pixi run python examples/load_camels_ru.py release/CAMELS_RU_v1.0
-pixi run python scripts/verify_macros.py --release-dir release/CAMELS_RU_v1.0
+(cd release/CAMELS_RU_v1.0.1 && sha256sum --check SHA256SUMS)
+pixi run python examples/load_camels_ru.py release/CAMELS_RU_v1.0.1
 ```
-
-The macro check also needs the manuscript submodule; see [paper/README.md](paper/README.md).
 
 ## Repository structure
 
@@ -84,25 +75,24 @@ The macro check also needs the manuscript submodule; see [paper/README.md](paper
 | `tests/` | Self-checking regression scripts used by CI |
 | `examples/` | Dataset-loading example |
 | `app/` | Local web application for inspecting records |
-| `paper/overleaf/` | Canonical manuscript, as an Overleaf Git submodule |
-| `paper/images/`, `paper/figures_src/` | Manuscript figures and workflow-diagram source |
-| `paper/figure_data/` | Machine-readable support for plotted hexagon summaries |
-| `paper/tables/`, `results/hess_quality/` | Small scientific tables used by the manuscript and numerical verifier |
-| `paper/metadata/` | Release metadata, crosswalks, and validation documentation |
+| [`metadata/`](metadata/) | Release dictionaries and historical metadata templates |
+| [`validation/`](validation/) | Quality checks, audit tables and diagnostic summaries |
 
-Large data packages, environment caches, generated previews, internal editorial
-reviews, and personal agent/editor settings are excluded from the tracked tree.
-The manuscript bibliography is maintained in `paper/overleaf/refs.bib`.
+Raw inputs, datasets, local manuscripts and rendered figures stay outside Git.
+The processing and validation workflows do not require a Git submodule.
 
 ## Citation and licensing
 
-Use [CITATION.cff](CITATION.cff) for code citation metadata. The associated ESSD
-manuscript is in preparation; it is not presented here as an accepted publication.
+Dmitrii V. Abramov develops and maintains the processing software. Cite the
+[software](CITATION.cff) with the revision you used. For the data, cite the full
+author list and version on [Zenodo](https://doi.org/10.5281/zenodo.25504706).
+The [ESSD preprint](https://doi.org/10.5194/essd-2026-847) describes version 1.0.
+The [author comment](https://doi.org/10.5194/essd-2026-847-AC1) explains the
+corrections in version 1.0.1.
 
-Processing code is distributed under the [MIT license](LICENSE). The existing
-dataset documentation states CC BY 4.0; the source-observation redistribution basis
-and final dataset licensing statement remain to be documented before publication.
-Upstream products retain their respective terms.
+The [MIT license](LICENSE) covers the processing software. The Zenodo deposit
+uses [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Consult the
+release README for source attribution and upstream terms.
 
 The work uses observations from Roshydromet/AIS GMVO and products from MERIT Hydro,
 HydroATLAS, MSWEP, ERA5-Land, and GLEAM4. Product references and processing methods

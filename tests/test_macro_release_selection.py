@@ -9,7 +9,21 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from coldregion_robustness import load_subset  # noqa: E402
+from create_year_flags import CENSUS  # noqa: E402
 import verify_macros as verifier  # noqa: E402
+
+
+def test_public_validation_inputs() -> None:
+    """The flag builder and manuscript checks use the same public tables."""
+    assert CENSUS == verifier.TABLES / "flag_frequencies.csv"
+    assert CENSUS.is_file()
+    assert (verifier.TABLES / "stage_discharge.csv").is_file()
+    for name in (
+        "budyko_aet_table.csv",
+        "coldregion_gradient_bins.csv",
+        "coldregion_robustness_verdict.txt",
+    ):
+        assert (verifier.DIAGNOSTICS / name).is_file()
 
 
 def test_release_selection() -> None:
@@ -73,5 +87,6 @@ def test_release_selection() -> None:
 
 
 if __name__ == "__main__":
+    test_public_validation_inputs()
     test_release_selection()
     print("Release selection checks passed.")

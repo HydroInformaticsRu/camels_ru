@@ -47,7 +47,10 @@ pixi run --as-is python scripts/verify_discharge_grades.py --release "$candidate
 pixi run --as-is python scripts/signed_stage_tables.py --release-dir "$candidate" --fragments "$work/audit/stage.npz" --output "$work/tables"
 pixi run --as-is python -m scripts.ais_validation_tables --release "$candidate" --output "$work/validation"
 pixi run --as-is python -m scripts.ais_paper_outputs --release "$candidate" --geometry /media/dmbrmv/ssd_2tb/CAMELS_RU/geometry --output "$work/figures" --workers 12
-pixi run --as-is python scripts/verify_macros.py --release-dir "$candidate"
+# Optional manuscript check, requires the separate local LaTeX checkout.
+if [ -f paper/overleaf/macros.tex ]; then
+    pixi run --as-is python scripts/verify_macros.py --release-dir "$candidate"
+fi
 ```
 
-The table and figure generators write to scratch. Compare the output CSVs with their namesakes under paper/tables and results/hess_quality, and the signature JSON files with paper/figure_data/hex_support. The grade and nested LaTeX generators provide the numerical rows. The manuscript retains its reviewed captions. The Budyko PDF comes from the validation output. The reliability, cold-region and four signature panels come from the figures output, with the _test suffix removed for the signature PDFs. Identical copies of the revised PDFs are kept under paper/images and paper/overleaf/images. PDF timestamps and scatter-point drawing order may vary.
+Compare the generated tables with the snapshots in [this directory](.) and [the diagnostic summaries](../diagnostics/). The figure generators write to scratch. Manuscript sources, plotted figures and map support files stay local.

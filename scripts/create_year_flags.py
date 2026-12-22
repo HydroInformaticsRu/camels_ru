@@ -8,7 +8,7 @@ gauge-year: gauge_id, hydro_year, grade, flag_codes (comma-separated).
 The run doubles as a full-network reproduction gate and refuses to write unless
 BOTH hold:
   1. every re-derived grade equals the released year_grades.csv cell, and
-  2. the aggregated per-flag counts equal paper/tables/flag_frequencies.csv.
+  2. the aggregated per-flag counts equal validation/tables/flag_frequencies.csv.
 
 Note: run this BEFORE any masking of discharge_mm — the grader reads it.
 
@@ -29,7 +29,7 @@ sys.path.insert(0, str(REPO / "src"))
 from quality import assess_gauge_quality  # noqa: E402
 
 RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
-CENSUS = REPO / "paper" / "tables" / "flag_frequencies.csv"
+CENSUS = REPO / "validation" / "tables" / "flag_frequencies.csv"
 OUT = RELEASE / "camels_ru_year_flags.csv"
 
 HYDRO_YEAR_START_MONTH = 10

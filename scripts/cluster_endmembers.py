@@ -380,7 +380,9 @@ def write_map(subset, labels, profiles) -> None:
 
 
 def main() -> None:
-    """Run the end-member pipeline and write all tracked artifacts."""
+    """Run the end-member pipeline and write local analysis outputs."""
+    TABLE_DIR.mkdir(parents=True, exist_ok=True)
+    IMAGE_DIR.mkdir(parents=True, exist_ok=True)
     subset, features = load_features()
     labels, probs, sil, stability = cluster(subset, features)
     profiles = build_profiles(subset, features, labels, probs)

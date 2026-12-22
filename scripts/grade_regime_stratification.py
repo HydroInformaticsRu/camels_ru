@@ -12,7 +12,7 @@ Two mechanisms show up separately in the output:
 * the dry, low-snow steppe loses it to *minor* flags, chiefly weak
   precipitation--discharge coupling (mass moves into B, not D or F).
 
-Writes ``paper/tables/grade_regime.csv`` as the provenance CSV that
+Writes ``validation/tables/grade_regime.csv`` as the provenance CSV that
 ``verify_macros.py`` reads.
 
 Run: ``pixi run python scripts/grade_regime_stratification.py``
@@ -29,7 +29,7 @@ from utils.release_io import open_release_dataset
 
 REPO = Path(__file__).resolve().parent.parent
 RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
-OUT = REPO / "paper" / "tables" / "grade_regime.csv"
+OUT = REPO / "validation" / "tables" / "grade_regime.csv"
 OUT_TEX = REPO / "paper" / "overleaf" / "tables" / "grade_regime.tex"
 
 # Bands are chosen to be interpretable, not tuned: permafrost-free / sporadic /

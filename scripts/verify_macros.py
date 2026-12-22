@@ -41,9 +41,10 @@ from src.utils.paper_analysis_scope import (  # noqa: E402
 
 DEFAULT_RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
 RELEASE = DEFAULT_RELEASE
-RESULTS_HESS = REPO / "results" / "hess_quality"
-PAPER = REPO / "paper"
-MACROS = PAPER / "overleaf" / "macros.tex"
+DIAGNOSTICS = REPO / "validation" / "diagnostics"
+TABLES = REPO / "validation" / "tables"
+MANUSCRIPT = REPO / "paper" / "overleaf"
+MACROS = MANUSCRIPT / "macros.tex"
 
 # Seven CAMELS-RU-derived columns appended to the 281 canonical HydroATLAS attributes in
 # camels_ru_attributes.csv (used to derive \nattributesfull = 281 and \nattributescols = 288).
@@ -84,6 +85,8 @@ def kv(label: str, paper: str, actual: str, match: bool | None = None) -> None:
 
 def parse_macros() -> dict[str, str]:
     r"""Parse ``\newcommand{\name}{value}`` definitions from macros.tex into {name: value}."""
+    if not MACROS.is_file():
+        raise SystemExit("Manuscript checks require the separate local LaTeX source at paper/overleaf/.")
     text = MACROS.read_text(encoding="utf-8")
     pattern = r"\\newcommand\{\\([A-Za-z]+)\}\{((?:[^{}]|\{[^{}]*\})*)\}"
     return {m.group(1): m.group(2) for m in re.finditer(pattern, text)}
@@ -121,15 +124,15 @@ def check_title_count(n_boundaries: int) -> None:
     The title cannot use \ntotal (\xspace is not PDF-string safe), so the
     count is a literal and this is its only drift gate (round-10 decision).
     """
-    title = re.search(r"^\\title\{([^}]*)\}", (PAPER / "overleaf" / "main.tex").read_text(), re.M)
+    title = re.search(r"^\\title\{([^}]*)\}", (MANUSCRIPT / "main.tex").read_text(), re.M)
     m = re.search(r"(\d+) Russian catchments", title.group(1)) if title else None
     check_val("title catchment count", str(n_boundaries), m.group(1) if m else "absent")
 
 
 def check_aet_macros(macros: dict[str, str]) -> None:
-    """Reconcile the Table 7 water-balance macros against paper/tables/forcing_water_balance.csv."""
-    section("FORCING WATER BALANCE (paper/tables/forcing_water_balance.csv)")
-    table = PAPER / "tables" / "forcing_water_balance.csv"
+    """Reconcile the Table 7 water-balance macros against validation/tables/forcing_water_balance.csv."""
+    section("FORCING WATER BALANCE (validation/tables/forcing_water_balance.csv)")
+    table = TABLES / "forcing_water_balance.csv"
     if not table.exists():
         report_skip("  SKIP — forcing_water_balance.csv absent; run scripts/generate_budyko_figure.py")
         return
@@ -230,7 +233,7 @@ def check_coldregion_macros(macros: dict[str, str]) -> None:
         ("rhopermwintercoldq", rho_cold),
     ):
         check_val(name, macros.get(name, "").replace("\\xspace", ""), f"${value:+.2f}$")
-    verdict_path = RESULTS_HESS / "coldregion_robustness_verdict.txt"
+    verdict_path = DIAGNOSTICS / "coldregion_robustness_verdict.txt"
     if verdict_path.exists():
         m_agree = re.search(r"agreement\s*=\s*([+-]?\d+\.\d+)", verdict_path.read_text())
         agreement = float(m_agree.group(1)) if m_agree else float("nan")
@@ -255,9 +258,9 @@ def check_winter_gap_macros(
 
 
 def check_flag_frequency_table(macros: dict[str, str], year_grades: pd.DataFrame) -> None:
-    """Lock the Table 3 share-of-years literals to paper/tables/flag_frequencies.csv."""
-    section("FLAG FREQUENCIES (paper/tables/flag_frequencies.csv vs tables/quality_flags.tex)")
-    freq = pd.read_csv(PAPER / "tables" / "flag_frequencies.csv")
+    """Lock the Table 3 share-of-years literals to validation/tables/flag_frequencies.csv."""
+    section("FLAG FREQUENCIES (validation/tables/flag_frequencies.csv vs tables/quality_flags.tex)")
+    freq = pd.read_csv(TABLES / "flag_frequencies.csv")
     cols = [c for c in year_grades.columns if c.isdigit()]
     check_macro(macros, "nassessedyears", float(year_grades[cols].notna().sum().sum()), "{:,.0f}")
     check_val(
@@ -266,7 +269,7 @@ def check_flag_frequency_table(macros: dict[str, str], year_grades: pd.DataFrame
         str(int(year_grades[cols].notna().sum().sum())),
     )
     share = freq.set_index("flag")["share_pct"]
-    tex = (PAPER / "overleaf" / "tables" / "quality_flags.tex").read_text()
+    tex = (MANUSCRIPT / "tables" / "quality_flags.tex").read_text()
     for m in re.finditer(
         r"^& \\texttt\{([^}]*)\}\s*&\s*(?:Minor|Major|Critical)\s*&.*?& ([\d.]+) \\\\$", tex, re.M
     ):
@@ -360,8 +363,8 @@ def check_water_balance_screen_macros(macros: dict[str, str]) -> None:
 
 def check_grdc_gates(macros: dict[str, str]) -> None:
     """Gate the Sect. 6.1 GRDC statistics and inventory against the committed CSVs."""
-    section("GRDC CROSS-CHECK (paper/tables/grdc_validation.csv + grdc_inventory.csv)")
-    inventory = PAPER / "tables" / "grdc_inventory.csv"
+    section("GRDC CROSS-CHECK (validation/tables/grdc_validation.csv + grdc_inventory.csv)")
+    inventory = TABLES / "grdc_inventory.csv"
     if inventory.exists():
         inv = pd.read_csv(inventory).iloc[0]
         check_macro(macros, "ngrdcstations", float(inv["n_ru_stations"]), "{:.0f}")
@@ -371,9 +374,9 @@ def check_grdc_gates(macros: dict[str, str]) -> None:
         check_macro(macros, "ngrdcwlonly", float(inv["n_water_level_only"]), "{:.0f}")
     else:
         report_skip("  SKIP inventory — run scripts/validate_grdc.py to write grdc_inventory.csv")
-    table = PAPER / "tables" / "grdc_validation.csv"
+    table = TABLES / "grdc_validation.csv"
     if not table.exists():
-        report_skip("  SKIP — run scripts/validate_grdc.py and copy its CSV into paper/tables/")
+        report_skip("  SKIP — run scripts/validate_grdc.py and copy its CSV into validation/tables/")
         return
     g = pd.read_csv(table)
     check_val("GRDC discharge pairs", "11", str(len(g)))
@@ -389,8 +392,8 @@ def check_grdc_gates(macros: dict[str, str]) -> None:
 
 def check_koppen_gates() -> None:
     """Gate the Sect. 2.3 Koppen shares against the committed per-gauge class CSV."""
-    section("KOPPEN CLASSES (paper/tables/koppen_classes.csv)")
-    table = PAPER / "tables" / "koppen_classes.csv"
+    section("KOPPEN CLASSES (validation/tables/koppen_classes.csv)")
+    table = TABLES / "koppen_classes.csv"
     if not table.exists():
         report_skip("  SKIP — koppen_classes.csv absent")
         return
@@ -451,8 +454,8 @@ def check_nesting_depth_macros(macros: dict[str, str], boundaries: gpd.GeoDataFr
 
 def check_precip_caption_macros(macros: dict[str, str]) -> None:
     """Lock the six Fig. 5 caption numbers against their provenance CSV."""
-    section("FIG. 5 CAPTION (paper/tables/precip_comparison_caption.csv)")
-    table = PAPER / "tables" / "precip_comparison_caption.csv"
+    section("FIG. 5 CAPTION (validation/tables/precip_comparison_caption.csv)")
+    table = TABLES / "precip_comparison_caption.csv"
     if not table.exists():
         report_skip("  SKIP — run scripts/regenerate_precip_comparison_figure.py --caption-only")
         return
@@ -470,8 +473,8 @@ def check_precip_caption_macros(macros: dict[str, str]) -> None:
 
 def check_nested_macros(macros: dict[str, str]) -> None:
     """Lock the Sect. 6.5 nested mass-balance macros against the per-pair provenance CSV."""
-    section("NESTED MASS BALANCE (paper/tables/nested_mass_balance.csv)")
-    table = PAPER / "tables" / "nested_mass_balance.csv"
+    section("NESTED MASS BALANCE (validation/tables/nested_mass_balance.csv)")
+    table = TABLES / "nested_mass_balance.csv"
     if not table.exists():
         report_skip("  SKIP — run scripts/nested_mass_balance.py")
         return
@@ -528,7 +531,7 @@ def check_nested_macros(macros: dict[str, str]) -> None:
         "yes",
         "yes" if "2131" in flagged_ids else "no",
     )
-    strat = PAPER / "tables" / "nested_stratification.csv"
+    strat = TABLES / "nested_stratification.csv"
     if strat.exists():
         s = pd.read_csv(strat)
         check_val(
@@ -542,8 +545,8 @@ def check_nested_macros(macros: dict[str, str]) -> None:
 
 def check_spike_threshold_macros(macros: dict[str, str]) -> None:
     """Lock the Sect. 4.1.1 spike-threshold sensitivity against its provenance CSV."""
-    section("SPIKE THRESHOLD SENSITIVITY (paper/tables/spike_threshold_sensitivity.csv)")
-    table = PAPER / "tables" / "spike_threshold_sensitivity.csv"
+    section("SPIKE THRESHOLD SENSITIVITY (validation/tables/spike_threshold_sensitivity.csv)")
+    table = TABLES / "spike_threshold_sensitivity.csv"
     if not table.exists():
         report_skip("  SKIP — run scripts/spike_threshold_sensitivity.py")
         return
@@ -570,7 +573,7 @@ def check_stage_screen_encoding_macros(macros: dict[str, str]) -> None:
 def check_grade_regime_macros(macros: dict[str, str]) -> None:
     """Lock the Sect. 4.1.2 grade--regime macros against the release CSVs.
 
-    Recomputed here rather than read from paper/tables/grade_regime.csv, so the
+    Recomputed here rather than read from validation/tables/grade_regime.csv, so the
     lock is against the data and not against the provenance script's own output.
     """
     section("GRADE--REGIME CONFOUND (gauge_summary + attributes)")
@@ -658,7 +661,7 @@ def check_plausibility_macros(macros: dict[str, str]) -> None:
             and np.isnan(wds["water_level_mbs"].values[row, day])
         )
         check_val("78040 source exclusion", "True", str(masked))
-        audit = pd.read_csv(PAPER / "tables/gauge_zero_audit.csv", index_col="gauge_id")
+        audit = pd.read_csv(TABLES / "gauge_zero_audit.csv", index_col="gauge_id")
         keep = wds["gauge_type"].values >= 0
         ids = wds["gauge_id"].values[keep].astype(int)
         np.testing.assert_array_equal(np.sort(ids), audit.index)
@@ -707,7 +710,7 @@ def check_stage_discharge_macros(macros: dict[str, str]) -> None:
     check_macro(macros, "nstageweak", float((screen == 1).sum()), "{:.0f}")
     check_macro(macros, "nstageunassessed", float(((gauge_type >= 0) & (screen == -1)).sum()), "{:.0f}")
 
-    csv = REPO / "paper" / "tables" / "stage_discharge.csv"
+    csv = TABLES / "stage_discharge.csv"
     if not csv.exists():
         report_skip("  SKIP rho macros — stage_discharge.csv absent; run signed_stage_tables.py")
         return
@@ -906,7 +909,7 @@ def check_nss_completeness_macros(macros: dict[str, str]) -> None:
     sub = yg.reindex(ids)[year_cols]
     assessed = np.zeros(nss.shape, dtype=bool)
     assessed[:, [ypos[int(c)] for c in year_cols]] = (sub.notna() & (sub != "")).to_numpy()
-    census = pd.read_csv(PAPER / "tables" / "flag_frequencies.csv")
+    census = pd.read_csv(TABLES / "flag_frequencies.csv")
     n_census = int(census.loc[census["flag"] == "no_seasonal_signal", "n_years"].iloc[0])
     check_val(
         "NSS mirror fires on assessed years (vs flag census)",
@@ -961,7 +964,7 @@ def check_year_flags_gates(year_grades: pd.DataFrame) -> None:
         check_val("required release year_flags evidence", "present", f"missing: {path}")
         return
     yf = pd.read_csv(path, dtype={"gauge_id": str}).fillna({"flag_codes": ""})
-    census = pd.read_csv(PAPER / "tables" / "flag_frequencies.csv")
+    census = pd.read_csv(TABLES / "flag_frequencies.csv")
     check_val(
         "year_flags rows == assessed years", str(len(yf)), str(int(census["n_assessed_years"].iloc[0]))
     )
@@ -1010,8 +1013,8 @@ def check_agg_missing_temperature_gate(huge: pd.Series, boundaries: gpd.GeoDataF
 
 def check_water_level_reversion_gates(macros: dict[str, str]) -> None:
     """Lock the Sect. 4.1.3 reversion macros to the committed per-gauge provenance CSV."""
-    section("WATER-LEVEL REVERSION (paper/tables/water_level_reversion.csv + release flags)")
-    table = PAPER / "tables" / "water_level_reversion.csv"
+    section("WATER-LEVEL REVERSION (validation/tables/water_level_reversion.csv + release flags)")
+    table = TABLES / "water_level_reversion.csv"
     if not table.exists():
         report_skip("  SKIP — run scripts/signed_stage_tables.py (needs rebuild fragments)")
         return
@@ -1282,8 +1285,8 @@ def check_gradea_signature_bias(macros: dict[str, str]) -> None:
 
 def check_ice_window_gates(macros: dict[str, str]) -> None:
     """Gate the ice-window sensitivity macros against the committed provenance CSV."""
-    section("ICE-WINDOW SENSITIVITY (paper/tables/ice_window_sensitivity.csv)")
-    table = PAPER / "tables" / "ice_window_sensitivity.csv"
+    section("ICE-WINDOW SENSITIVITY (validation/tables/ice_window_sensitivity.csv)")
+    table = TABLES / "ice_window_sensitivity.csv"
     if not table.exists():
         report_skip("  SKIP — run scripts/ice_window_sensitivity.py")
         return
@@ -1329,7 +1332,7 @@ def main() -> None:
     _FAILURES.clear()
     _SKIPPED.clear()
     print(f"Release directory: {RELEASE}")
-    print("Audit evidence: repository paper/tables and results/hess_quality (not regenerated).")
+    print("Audit evidence: repository validation/tables and validation/diagnostics (not regenerated).")
     section("COUNTS")
     macros = parse_macros()
 
@@ -1475,9 +1478,7 @@ def main() -> None:
     n_derived_present = sum(c in attrs.columns for c in DERIVED_ATTR_COLS)
     check_macro(macros, "nattributescols", float(n_attr_cols_total), "{:.0f}")
     check_macro(macros, "nattributesfull", float(n_attr_cols_total - n_derived_present), "{:.0f}")
-    attr_table_text = (PAPER / "overleaf" / "tables" / "hydroatlas_attributes.tex").read_text(
-        encoding="utf-8"
-    )
+    attr_table_text = (MANUSCRIPT / "tables" / "hydroatlas_attributes.tex").read_text(encoding="utf-8")
     n_primary_attrs = len(re.findall(r"[a-z]{3}\\_[a-z]{2}\\_[a-z]{3}", attr_table_text))
     check_macro(macros, "nattributes", float(n_primary_attrs), "{:.0f}")
     check_macro(macros, "nsignrows", float(n_sig_rows), "{:.0f}")
@@ -1510,7 +1511,7 @@ def main() -> None:
     )
     # The Table 1 cell references \minareanum/\maxareanum, so the number lives once in
     # macros.tex; lock those macros against the recomputed areas instead of a cell literal.
-    table1 = (PAPER / "overleaf" / "tables" / "camels_comparison.tex").read_text()
+    table1 = (MANUSCRIPT / "tables" / "camels_comparison.tex").read_text()
     check_val(
         "Table 1 CAMELS-RU area range cell",
         "\\minareanum{} to \\maxareanum",
@@ -1609,7 +1610,7 @@ def main() -> None:
         check_macro(macros, macro_name, float(dam_merged.loc[dam_free, column].dropna().median()), fmt)
 
     section("PAPER-ANALYSIS PRECIPITATION TABLES")
-    precip_table = pd.read_csv(PAPER / "tables" / "precip_dataset_comparison.csv")
+    precip_table = pd.read_csv(TABLES / "precip_dataset_comparison.csv")
     expected_precip = {  # (n, std); the mean is locked to the \...annual macro below
         "ERA5-Land": (3201, 225, "erafiveannual"),
         "MSWEP": (3201, 217, "mswepannual"),
@@ -1622,7 +1623,7 @@ def main() -> None:
         # The composite \...annual macro expands \...annualnum, so the number lives once;
         # parse the numeric macro (the composite has no digits of its own to extract).
         exp_mean = int(macro_num(macros[f"{mean_macro}num"]))
-        table_tex = (PAPER / "overleaf" / "tables" / "forcing_products.tex").read_text()
+        table_tex = (MANUSCRIPT / "tables" / "forcing_products.tex").read_text()
         cell = re.search(rf"^{re.escape(dataset)}\s*&\s*(\S+)", table_tex, re.M).group(1)
         check_val(f"{dataset} forcing-table Mean P cell", f"\\{mean_macro}num", cell)
         kv(
@@ -1644,7 +1645,7 @@ def main() -> None:
             match=int(row["Std annual P (mm/yr)"]) == exp_std,
         )
 
-    agg_table = pd.read_csv(PAPER / "tables" / "aggregation_sensitivity.csv").set_index("band_km2")
+    agg_table = pd.read_csv(TABLES / "aggregation_sensitivity.csv").set_index("band_km2")
     agg = agg_table.loc["150-500"]
     check_macro(macros, "aggpmedsmall", float(agg["p_median_abs_rel_pct"]), "{:.1f}")
     check_macro(macros, "aggpninetysmall", float(agg["p_p90_abs_rel_pct"]), "{:.1f}")
@@ -1674,7 +1675,7 @@ def main() -> None:
     check_macro(macros, "aggtnvalidhuge", float(huge["t_n_valid"]), "{:.0f}")
     check_agg_missing_temperature_gate(huge, boundaries)
 
-    corr_table = pd.read_csv(PAPER / "tables" / "precip_inter_dataset_corr.csv")
+    corr_table = pd.read_csv(TABLES / "precip_inter_dataset_corr.csv")
     expected_corr = {
         "ERA5-Land vs MSWEP": (3201, 0.915, 0.265),
         "ERA5-Land vs GPCP": (3201, 0.664, 0.126),

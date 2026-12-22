@@ -3,7 +3,7 @@
 
 This script is intentionally release-facing: it starts from the staged release
 bundle plus explicitly required local source folders, then writes reviewer-facing
-CSV/JSON diagnostics under results/hess_quality/.
+CSV/JSON diagnostics under validation/diagnostics/.
 
 It does not upload to Zenodo, mint a DOI, edit release artefacts, or rewrite the
 manuscript.
@@ -44,7 +44,7 @@ from src.utils.paper_analysis_scope import (  # noqa: E402
 
 RELEASE = ROOT / "release" / "CAMELS_RU_v1.0"
 DATA = ROOT / "data"
-OUT_DIR = ROOT / "results" / "hess_quality"
+OUT_DIR = ROOT / "validation" / "diagnostics"
 
 PRODUCTS: dict[str, tuple[str, str]] = {
     # Corrected de-accumulated ERA5-Land precip; the era5_land copy over-accumulated
@@ -1190,8 +1190,8 @@ def _build_dam_excluded_analytics(
 
 
 def _build_forcing_tables(out_dir: Path) -> tuple[pd.DataFrame | None, pd.DataFrame | None]:
-    product_path = ROOT / "paper" / "tables" / "precip_dataset_comparison.csv"
-    pair_path = ROOT / "paper" / "tables" / "precip_inter_dataset_corr.csv"
+    product_path = ROOT / "validation" / "tables" / "precip_dataset_comparison.csv"
+    pair_path = ROOT / "validation" / "tables" / "precip_inter_dataset_corr.csv"
     product_df = pd.read_csv(product_path) if product_path.exists() else None
     pair_df = pd.read_csv(pair_path) if pair_path.exists() else None
     if product_df is not None:

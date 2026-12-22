@@ -120,7 +120,7 @@ def write_caption_stats(df: pd.DataFrame) -> None:
         "n_west60": int(west.sum()),
         "n_east100140": int(east.sum()),
     }
-    out = PROJECT_ROOT / "paper" / "tables" / "precip_comparison_caption.csv"
+    out = PROJECT_ROOT / "validation" / "tables" / "precip_comparison_caption.csv"
     pd.DataFrame([stats]).to_csv(out, index=False, float_format="%.6g")
     print(f"Wrote {out}")
     for k, v in stats.items():

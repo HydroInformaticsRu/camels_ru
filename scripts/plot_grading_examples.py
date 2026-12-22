@@ -230,4 +230,5 @@ if __name__ == "__main__":
     main()
     if args.write:
         for directory in (ROOT / "paper/images", ROOT / "paper/overleaf/images"):
+            directory.mkdir(parents=True, exist_ok=True)
             shutil.copy2(OUT.with_suffix(".pdf"), directory / "fig_grading_examples.pdf")

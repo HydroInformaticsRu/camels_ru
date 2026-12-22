@@ -57,7 +57,7 @@ package's `SHA256SUMS` file, not the package directory or a publication DOI.
 Run from the repository root with the corresponding packages present under
 `release/` and the manuscript checkout available at `paper/overleaf/`. Release
 files are not distributed through Git. The macro verifier also reads the tracked
-scientific audit tables in `paper/tables/` and `results/hess_quality/`.
+scientific audit tables in `validation/tables/` and `validation/diagnostics/`.
 
 ```bash
 pixi run --as-is python scripts/verify_release_revision.py --source-dir release/CAMELS_RU_v1.0 --revised-dir release/CAMELS_RU_v1.1_cf19

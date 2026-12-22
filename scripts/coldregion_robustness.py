@@ -22,8 +22,8 @@ CAMELS-RU v1.0 artifacts; no modelling. This is a descriptive robustness diagnos
 causal permafrost attribution.
 
 Outputs:
-    results/hess_quality/coldregion_robustness_strata.csv   (filter x T-slice x pf-bin medians + CIs)
-    results/hess_quality/coldregion_robustness_verdict.txt   (the kill-switch verdict)
+    validation/diagnostics/coldregion_robustness_strata.csv   (filter x T-slice x pf-bin medians + CIs)
+    validation/diagnostics/coldregion_robustness_verdict.txt   (the kill-switch verdict)
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ from utils.release_io import open_release_dataset
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = ROOT / "release" / "CAMELS_RU_v1.0"
-RESULTS = ROOT / "results" / "hess_quality"
+RESULTS = ROOT / "validation" / "diagnostics"
 
 T_SPLIT = -5.0  # mean-annual-temperature regime boundary (deg C)
 PF_EDGES = [0, 5, 10, 20, 30, 50, 70, 100]  # permafrost-extent bins (%)

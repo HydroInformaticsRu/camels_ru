@@ -18,7 +18,7 @@ It refuses to write unless the reconstruction is certified against both the reco
 repair-time counts (3420 values, 89 gauges, 991 negatives) and the released file
 (cell-for-cell flag parity, value parity on surviving cells).
 
-Writes ``paper/tables/water_level_reversion.csv`` (one row per affected gauge).
+Writes ``validation/tables/water_level_reversion.csv`` (one row per affected gauge).
 Requires the external data drive (``data/`` symlink) to be mounted.
 
 Run: pixi run python scripts/derive_water_level_reversion.py
@@ -49,7 +49,7 @@ from package_dataset import (  # noqa: E402
 from repair_water_level_fills import out_of_range_mask  # noqa: E402
 
 RELEASE_NC = ROOT / "release" / "CAMELS_RU_v1.0" / "camels_ru_water_level.nc"
-OUT = ROOT / "paper" / "tables" / "water_level_reversion.csv"
+OUT = ROOT / "validation" / "tables" / "water_level_reversion.csv"
 
 # Recorded by the repair run itself (docstring + printout of repair_water_level_fills.py).
 EXPECTED_REVERTED = 3420

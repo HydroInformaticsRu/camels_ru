@@ -67,7 +67,7 @@ def synthetic_amendment(tmp):
         ("attributes", "hydroatlas_metadata.json"),
         ("signatures", "signature_crosswalk.json"),
     ):
-        variables = json.loads((ROOT / "paper" / "metadata" / metadata).read_text())["variables"]
+        variables = json.loads((ROOT / "metadata" / "amendment" / metadata).read_text())["variables"]
         columns = ["gauge_id", *(item["name"] for item in variables)]
         (source / f"camels_ru_{stem}.csv").write_text(",".join(columns) + "\n")
     (source / "README.md").write_text("Synthetic frozen numerical baseline\n")
@@ -118,6 +118,26 @@ def synthetic_amendment(tmp):
     for name, content in docs.items():
         (candidate / name).write_bytes(content)
     recorded = json.loads(original_provenance)
+    for document in (recorded, json.loads(cf19_provenance_text)):
+        code = document["code_provenance"]
+        assert code["schema_version"] == 2 and "manuscript_repository" not in code
+    # Historical amendments recorded both repositories. A missing field in
+    # those records must not be interpreted as the new software-only format.
+    legacy = json.loads(original_provenance)
+    code = legacy["code_provenance"]
+    del code["schema_version"]
+    code["manuscript_repository"] = code["repository"].copy()
+    provenance_path.write_text(json.dumps(legacy))
+    package.write_checksums(candidate)
+    verify_revision(source, candidate)
+    code["manuscript_repository"]["dirty"] = not code["manuscript_repository"]["dirty"]
+    provenance_path.write_text(json.dumps(legacy))
+    package.write_checksums(candidate)
+    rejects(lambda: verify_revision(source, candidate), "inconsistent legacy git state accepted")
+    del code["manuscript_repository"]
+    provenance_path.write_text(json.dumps(legacy))
+    package.write_checksums(candidate)
+    rejects(lambda: verify_revision(source, candidate), "truncated legacy git state accepted")
     for keys, value in (
         (("schema_revision",), "unknown"),
         (("metadata_sources",), {}),
@@ -127,10 +147,9 @@ def synthetic_amendment(tmp):
         (("code_provenance", "code_sha256", "scripts/package_dataset.py"), "invalid"),
         (("code_provenance", "repository", "commit"), "invalid"),
         (("code_provenance", "repository", "status_porcelain"), None),
-        (
-            ("code_provenance", "manuscript_repository", "dirty"),
-            not recorded["code_provenance"]["manuscript_repository"]["dirty"],
-        ),
+        (("code_provenance", "schema_version"), None),
+        (("code_provenance", "schema_version"), 3),
+        (("code_provenance", "manuscript_repository"), recorded["code_provenance"]["repository"]),
     ):
         changed = json.loads(original_provenance)
         entry = changed

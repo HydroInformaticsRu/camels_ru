@@ -190,13 +190,15 @@ def _git_state(path: Path) -> dict:
     if git is None:
         raise FileNotFoundError("git is required to record amendment code provenance")
     # Fixed read-only git operations; paths are internal repository constants.
+    status = subprocess.check_output(  # noqa: S603
+        [git, "-C", str(path), "status", "--porcelain"], text=True
+    )
     return {
         "commit": subprocess.check_output(  # noqa: S603
             [git, "-C", str(path), "rev-parse", "HEAD"], text=True
         ).strip(),
-        "status_porcelain": subprocess.check_output(  # noqa: S603
-            [git, "-C", str(path), "status", "--porcelain"], text=True
-        ),
+        "status_porcelain": status,
+        "dirty": bool(status),
     }
 
 
@@ -209,7 +211,7 @@ def amend_metadata(source: Path, output: Path, *, cf19: bool = False) -> None:
     source, output = checked_amendment_paths(source, output)
     source_hashes = revision.verify_manifest(source)
     # Complete all preflight validation before creating the destination.
-    metadata_dir = PROJECT_ROOT / "paper" / "metadata"
+    metadata_dir = PROJECT_ROOT / "metadata" / "amendment"
     revision.validate_metadata(metadata_dir, source)
     metadata_files = {
         "signature_crosswalk.json": "signature_crosswalk.json",
@@ -249,8 +251,8 @@ def amend_metadata(source: Path, output: Path, *, cf19: bool = False) -> None:
             "count": len(stations),
         },
         "code_provenance": {
+            "schema_version": 2,
             "repository": _git_state(PROJECT_ROOT),
-            "manuscript_repository": _git_state(PROJECT_ROOT / "paper" / "overleaf"),
             "code_sha256": {
                 name: revision.sha256(PROJECT_ROOT / name)
                 for name in ("scripts/package_dataset.py", "scripts/verify_release_revision.py")
@@ -267,11 +269,6 @@ def amend_metadata(source: Path, output: Path, *, cf19: bool = False) -> None:
     }
     if cf19:
         provenance["schema_revision"] = "cf19_station"
-    for state in (
-        provenance["code_provenance"]["repository"],
-        provenance["code_provenance"]["manuscript_repository"],
-    ):
-        state["dirty"] = bool(state["status_porcelain"])
     shutil.copytree(source, output)
     for name in revision.NETCDFS:
         append_station_coordinates(output / name, stations, cf19=cf19)

@@ -7,9 +7,9 @@ reproduces the notebook's exact definitions but reads the corrected,
 de-accumulated source (``CamelsRU/era5land_tp_new``) and writes both tables
 without running the (heavy, figure-producing) notebook:
 
-- ``paper/tables/precip_dataset_comparison.csv`` (Table 1: spatial mean / std /
+- ``validation/tables/precip_dataset_comparison.csv`` (Table 1: spatial mean / std /
   mean-CV of mean-annual precip per product)
-- ``paper/tables/precip_inter_dataset_corr.csv`` (Table 2: daily inter-dataset
+- ``validation/tables/precip_inter_dataset_corr.csv`` (Table 2: daily inter-dataset
   Pearson r + bias per product pair)
 
 Two deliberate conventions (see manuscript correction notes):
@@ -57,7 +57,7 @@ ERA5_DIR = DATA / "Russia" / "MeteoData" / "CamelsRU" / "era5land_tp_new"
 MSWEP_DIR = PARSED_METEO / "mswep"
 GPCP_DIR = PARSED_METEO / "gpcp"
 GEOM_GAUGES = DATA / "CAMELS_RU" / "geometry" / "camels_gauges.gpkg"
-TABLE_DIR = ROOT / "paper" / "tables"
+TABLE_DIR = ROOT / "validation" / "tables"
 
 PRECIP_COL = {"era5": "prcp", "mswep": "precipitation", "gpcp": "precip"}
 PRODUCT_LABEL = {"era5": "ERA5-Land", "mswep": "MSWEP", "gpcp": "GPCP"}
@@ -189,7 +189,7 @@ def build_table2(precip: dict[str, dict[str, pd.Series]]) -> pd.DataFrame:
 
 
 def main() -> None:
-    """Recompute both precip tables on corrected ERA5 and write them to paper/tables/."""
+    """Recompute both precip tables on corrected ERA5 and write them to validation/tables/."""
     gauge_ids = load_paper_gauge_ids()
     precip = load_precip(gauge_ids)
     n_total = len(gauge_ids)
