@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from coldregion_robustness import load_subset
 from create_year_flags import CENSUS
 from flag_frequencies import OUT as FLAG_OUTPUT
+import nested_mass_balance as nested
 from stage_discharge_consistency import OUT as STAGE_OUTPUT
 import verify_macros as verifier
 
@@ -38,6 +39,11 @@ def test_release_selection() -> None:
     temp_root.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=temp_root) as tmp:
         release = Path(tmp)
+        local_pairs = release / "nested_mass_balance.csv"
+        with patch.object(nested, "PAIRS_CSV", local_pairs):
+            assert nested.table_input() == verifier.TABLES / local_pairs.name
+            local_pairs.touch()
+            assert nested.table_input() == local_pairs
         (release / "camels_ru_signatures.csv").write_text("gauge_id,is_anomalous\n987654,False\n")
         (release / "camels_ru_attributes.csv").write_text(
             "gauge_id,dor_pc_pva,snw_pc_uyr,prm_pc_use,tmp_dc_uyr\n987654,0,20,35,-5\n"

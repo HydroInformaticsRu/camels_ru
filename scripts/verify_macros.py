@@ -74,6 +74,11 @@ def report_skip(message: str) -> None:
     _SKIPPED.append(message.strip())
 
 
+def report_missing_snapshot(path: Path) -> None:
+    """Identify the tracked evidence independently of local analysis outputs."""
+    report_skip(f"  SKIP — restore {path.relative_to(REPO)} from the matching Git revision")
+
+
 def kv(label: str, paper: str, actual: str, match: bool | None = None) -> None:
     """Print a labelled paper-versus-data comparison row; record drifts for the exit code."""
     match = None if match is None else bool(match)  # numpy bools would dodge the `is False` test
@@ -134,7 +139,7 @@ def check_aet_macros(macros: dict[str, str]) -> None:
     section("FORCING WATER BALANCE (validation/tables/forcing_water_balance.csv)")
     table = TABLES / "forcing_water_balance.csv"
     if not table.exists():
-        report_skip("  SKIP — forcing_water_balance.csv absent; run scripts/generate_budyko_figure.py")
+        report_missing_snapshot(table)
         return
     wb = pd.read_csv(table).set_index("product")
     for product, suffix in (("ERA5-Land", "erafive"), ("MSWEP", "mswep"), ("GPCP", "gpcp")):
@@ -239,9 +244,7 @@ def check_coldregion_macros(macros: dict[str, str]) -> None:
         agreement = float(m_agree.group(1)) if m_agree else float("nan")
         check_macro(macros, "bfieckhardtagreement", agreement, "{:.2f}")
     else:
-        report_skip(
-            "  SKIP bfieckhardtagreement — verdict.txt absent (gitignored); run coldregion_robustness.py"
-        )
+        report_missing_snapshot(verdict_path)
 
 
 def check_winter_gap_macros(
@@ -373,10 +376,10 @@ def check_grdc_gates(macros: dict[str, str]) -> None:
         check_macro(macros, "ngrdcdischargepairs", float(inv["n_discharge_pairs"]), "{:.0f}")
         check_macro(macros, "ngrdcwlonly", float(inv["n_water_level_only"]), "{:.0f}")
     else:
-        report_skip("  SKIP inventory — run scripts/validate_grdc.py to write grdc_inventory.csv")
+        report_missing_snapshot(inventory)
     table = TABLES / "grdc_validation.csv"
     if not table.exists():
-        report_skip("  SKIP — run scripts/validate_grdc.py and copy its CSV into validation/tables/")
+        report_missing_snapshot(table)
         return
     g = pd.read_csv(table)
     check_val("GRDC discharge pairs", "11", str(len(g)))
@@ -395,7 +398,7 @@ def check_koppen_gates() -> None:
     section("KOPPEN CLASSES (validation/tables/koppen_classes.csv)")
     table = TABLES / "koppen_classes.csv"
     if not table.exists():
-        report_skip("  SKIP — koppen_classes.csv absent")
+        report_missing_snapshot(table)
         return
     k = pd.read_csv(table, dtype=str)
     # The CSV covers the full release; the manuscript states shares over the Analysis set.
@@ -457,7 +460,7 @@ def check_precip_caption_macros(macros: dict[str, str]) -> None:
     section("FIG. 5 CAPTION (validation/tables/precip_comparison_caption.csv)")
     table = TABLES / "precip_comparison_caption.csv"
     if not table.exists():
-        report_skip("  SKIP — run scripts/regenerate_precip_comparison_figure.py --caption-only")
+        report_missing_snapshot(table)
         return
     row = pd.read_csv(table).iloc[0]
     for macro_name, column in (
@@ -476,7 +479,7 @@ def check_nested_macros(macros: dict[str, str]) -> None:
     section("NESTED MASS BALANCE (validation/tables/nested_mass_balance.csv)")
     table = TABLES / "nested_mass_balance.csv"
     if not table.exists():
-        report_skip("  SKIP — run scripts/nested_mass_balance.py")
+        report_missing_snapshot(table)
         return
     df = pd.read_csv(table, dtype={"up": str, "down": str})
     fail = df["v_ratio"] <= 1
@@ -540,7 +543,7 @@ def check_nested_macros(macros: dict[str, str]) -> None:
             str(int(s.loc[s["band"] == "All", "n_pairs"].iloc[0])),
         )
     else:
-        report_skip("  SKIP stratification CSV — run scripts/nested_mass_balance.py --table-only")
+        report_missing_snapshot(strat)
 
 
 def check_spike_threshold_macros(macros: dict[str, str]) -> None:
@@ -548,7 +551,7 @@ def check_spike_threshold_macros(macros: dict[str, str]) -> None:
     section("SPIKE THRESHOLD SENSITIVITY (validation/tables/spike_threshold_sensitivity.csv)")
     table = TABLES / "spike_threshold_sensitivity.csv"
     if not table.exists():
-        report_skip("  SKIP — run scripts/spike_threshold_sensitivity.py")
+        report_missing_snapshot(table)
         return
     df = pd.read_csv(table).set_index("sigma_threshold")
     check_macro(macros, "spikeflagfive", float(df.loc[5.0, "pct_flagged"]), "{:.0f}%")
@@ -712,7 +715,7 @@ def check_stage_discharge_macros(macros: dict[str, str]) -> None:
 
     csv = TABLES / "stage_discharge.csv"
     if not csv.exists():
-        report_skip("  SKIP rho macros — stage_discharge.csv absent; run signed_stage_tables.py")
+        report_missing_snapshot(csv)
         return
     sd = pd.read_csv(csv)
     river = sd[sd["gauge_type"] == 0].dropna(subset=["rho_open_water"])
@@ -1016,7 +1019,7 @@ def check_water_level_reversion_gates(macros: dict[str, str]) -> None:
     section("WATER-LEVEL REVERSION (validation/tables/water_level_reversion.csv + release flags)")
     table = TABLES / "water_level_reversion.csv"
     if not table.exists():
-        report_skip("  SKIP — run scripts/signed_stage_tables.py (needs rebuild fragments)")
+        report_missing_snapshot(table)
         return
     rev = pd.read_csv(table, dtype={"gauge_id": str})
     n_rev = int(rev["n_reverted"].sum())
@@ -1288,7 +1291,7 @@ def check_ice_window_gates(macros: dict[str, str]) -> None:
     section("ICE-WINDOW SENSITIVITY (validation/tables/ice_window_sensitivity.csv)")
     table = TABLES / "ice_window_sensitivity.csv"
     if not table.exists():
-        report_skip("  SKIP — run scripts/ice_window_sensitivity.py")
+        report_missing_snapshot(table)
         return
     row = pd.read_csv(table).iloc[0]
     check_macro(macros, "nconstflagged", float(row["n_const_flagged_fixed"]), "{:.0f}")
