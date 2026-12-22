@@ -8,6 +8,14 @@ The [v1.0.1 deposit](https://doi.org/10.5281/zenodo.25504706) records [the proce
 - [Grade flags](tables/flag_frequencies.csv) summarise 28,668 assessed gauge-years. A strict grade-A gauge must have grade A in every assessed year.
 - [Stage and discharge](tables/stage_discharge.csv) provide an internal consistency check. Of 2,108 river gauges with sufficient paired observations from May through October, 124 have Spearman correlations below 0.5. Seven are negative.
 - [Diagnostic summaries](diagnostics/) retain the cold-region example and historical sensitivity checks. The archived robustness verdict concerns a separate sensitivity analysis. Additional outputs from local audit runs are ignored.
+- The [original flag census](v1.0/flag_frequencies.csv) is specific to v1.0. Its counts predate the signed-discharge correction.
+
+The tables in this directory are reference copies. Legacy analysis scripts that
+use v1.0 write local results under `results/`. To reproduce the corrected stage
+and discharge tables, follow the [v1.0.1 workbook audit](tables/ais_tokens.md).
+The historical `hess_quality_audit.py` also requires the local forcing sources
+listed in its preflight. If neither intermediate records nor local manuscript
+counts are available, it leaves strict map counts blank.
 
 ## Recheck a downloaded dataset
 

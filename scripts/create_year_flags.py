@@ -5,10 +5,9 @@ Re-runs the release-default grader over the RELEASED files alone
 for every gauge of ``camels_ru_year_grades.csv`` and writes one row per assessed
 gauge-year: gauge_id, hydro_year, grade, flag_codes (comma-separated).
 
-The run doubles as a full-network reproduction gate and refuses to write unless
-BOTH hold:
-  1. every re-derived grade equals the released year_grades.csv cell, and
-  2. the aggregated per-flag counts equal validation/tables/flag_frequencies.csv.
+Full runs require exact grade parity with the v1.0 year_grades.csv file.
+The archived v1.0 census in validation/v1.0/flag_frequencies.csv supplies a
+separate informational comparison.
 
 Note: run this BEFORE any masking of discharge_mm — the grader reads it.
 
@@ -29,7 +28,7 @@ sys.path.insert(0, str(REPO / "src"))
 from quality import assess_gauge_quality  # noqa: E402
 
 RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
-CENSUS = REPO / "validation" / "tables" / "flag_frequencies.csv"
+CENSUS = REPO / "validation" / "v1.0" / "flag_frequencies.csv"
 OUT = RELEASE / "camels_ru_year_flags.csv"
 
 HYDRO_YEAR_START_MONTH = 10
@@ -81,9 +80,7 @@ def main(limit: int | None = None) -> None:
     df = pd.DataFrame(rows)
     print(f"assessed gauge-years: {len(df)}  grade mismatches vs year_grades.csv: {n_grade_mismatch}")
 
-    # Informational comparison against the committed census (full runs only; the
-    # census is regenerated FROM this file by scripts/flag_frequencies.py, so a
-    # drift here means the census needs regenerating, not that this file is wrong).
+    # Compare against the original v1.0 census, before signed-flow corrections.
     if limit is None and CENSUS.exists():
         census = pd.read_csv(CENSUS)
         counts = df["flag_codes"].str.split(",").explode()

@@ -3,7 +3,7 @@
 
 This script is intentionally release-facing: it starts from the staged release
 bundle plus explicitly required local source folders, then writes reviewer-facing
-CSV/JSON diagnostics under validation/diagnostics/.
+CSV/JSON diagnostics under results/diagnostics/.
 
 It does not upload to Zenodo, mint a DOI, edit release artefacts, or rewrite the
 manuscript.
@@ -44,7 +44,7 @@ from src.utils.paper_analysis_scope import (  # noqa: E402
 
 RELEASE = ROOT / "release" / "CAMELS_RU_v1.0"
 DATA = ROOT / "data"
-OUT_DIR = ROOT / "validation" / "diagnostics"
+OUT_DIR = ROOT / "results" / "diagnostics"
 
 PRODUCTS: dict[str, tuple[str, str]] = {
     # Corrected de-accumulated ERA5-Land precip; the era5_land copy over-accumulated
@@ -305,6 +305,17 @@ def _parse_macro_int(
     return None
 
 
+def _macro_count(name: str) -> tuple[int | None, str, str]:
+    count = _parse_macro_int(name)
+    if count is None:
+        return None, "No intermediate trace or manuscript count available", "unavailable"
+    return (
+        count,
+        "Local manuscript count without intermediate trace",
+        "macro_only_missing_intermediate_sources",
+    )
+
+
 def _build_subset_flow(
     data: dict[str, Any], out_dir: Path, strict_trace_summary: pd.DataFrame | None = None
 ) -> pd.DataFrame:
@@ -325,17 +336,14 @@ def _build_subset_flow(
     )
     clean_mask = ~sigs["is_anomalous"].astype(bool)
 
-    def strict_trace_row(subset: str, macro_name: str) -> tuple[int, str, str]:
+    def strict_trace_row(subset: str, macro_name: str) -> tuple[int | None, str, str]:
         if strict_trace_summary is not None and not strict_trace_summary.empty:
             matched = strict_trace_summary.loc[strict_trace_summary["subset"] == subset]
             if not matched.empty:
                 row = matched.iloc[0]
-                return int(row["n"]), str(row["derivation"]), str(row["status"])
-        return (
-            int(_parse_macro_int(macro_name) or 0),
-            "paper/overleaf/macros.tex; strict subset needs intermediate reproduction",
-            "macro_only_needs_intermediate_reproduction",
-        )
+                count = None if pd.isna(row["n"]) else int(row["n"])
+                return count, str(row["derivation"]), str(row["status"])
+        return _macro_count(macro_name)
 
     strict_n, strict_derivation, strict_status = strict_trace_row(
         "strict_completeness_main_text_maps", "nsigngaugesstrict"
@@ -434,7 +442,7 @@ def _build_subset_flow(
             "status": half_strict_status,
         },
     ]
-    df = pd.DataFrame(rows)
+    df = pd.DataFrame(rows).astype({"n": "Int64"})
     df.to_csv(out_dir / "subset_flow.csv", index=False)
     return df
 
@@ -768,20 +776,11 @@ def _build_strict_subset_trace(out_dir: Path, workers: int) -> pd.DataFrame:  # 
     if not all(path.exists() for path in required_paths):
         summary = pd.DataFrame(
             [
-                {
-                    "subset": "strict_completeness_main_text_maps",
-                    "n": _parse_macro_int("nsigngaugesstrict"),
-                    "derivation": "local intermediate geometry/Compound files unavailable",
-                    "status": "macro_only_missing_intermediate_sources",
-                },
-                {
-                    "subset": "half_flow_strict_main_text_maps",
-                    "n": _parse_macro_int("nhalfflowstrict"),
-                    "derivation": "local intermediate geometry/Compound files unavailable",
-                    "status": "macro_only_missing_intermediate_sources",
-                },
-            ]
-        )
+                ("strict_completeness_main_text_maps", *_macro_count("nsigngaugesstrict")),
+                ("half_flow_strict_main_text_maps", *_macro_count("nhalfflowstrict")),
+            ],
+            columns=["subset", "n", "derivation", "status"],
+        ).astype({"n": "Int64"})
         summary.to_csv(out_dir / "strict_subset_trace_summary.csv", index=False)
         return summary
 
@@ -1356,14 +1355,14 @@ def _write_diagnostics(
     payload: dict[str, Any] = {
         "outputs_dir": str(out_dir.relative_to(ROOT)),
         "notes": [
-            "Zenodo DOI stays local/pending; no upload or minting performed.",
+            "This local audit does not upload data or mint a DOI.",
             (
                 "strict_completeness_main_text_maps was reproduced from local intermediate "
                 "geometry and Compound discharge files."
                 if strict_recomputed
                 else (
-                    "strict_completeness_main_text_maps remains macro-only; local "
-                    "intermediate reproduction unavailable."
+                    "Intermediate reproduction unavailable. Strict map counts come from "
+                    "local manuscript macros when present and are otherwise missing."
                 )
             ),
             (
@@ -1457,13 +1456,14 @@ def main() -> None:
     strict_row = strict_trace_summary.loc[
         strict_trace_summary["subset"] == "strict_completeness_main_text_maps"
     ].iloc[0]
-    print(f"Strict map subset trace: {int(strict_row['n'])} ({strict_row['status']})")
+    count = "unknown" if pd.isna(strict_row["n"]) else str(int(strict_row["n"]))
+    print(f"Strict map subset trace: {count} ({strict_row['status']})")
     print(f"Budyko/AET products: {', '.join(budyko_aet['product'].astype(str))}")
     dam_free_row = dam_filter_summary.loc[
         dam_filter_summary["subset"] == "broad_analysis_dam_excluded"
     ].iloc[0]
     print(f"Dam-excluded broad signatures: {int(dam_free_row['n'])}")
-    print("Zenodo DOI remains local/pending; no upload or DOI minting performed.")
+    print("This local audit does not upload data or mint a DOI.")
 
 
 if __name__ == "__main__":

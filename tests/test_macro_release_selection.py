@@ -5,18 +5,24 @@ import sys
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from coldregion_robustness import load_subset  # noqa: E402
-from create_year_flags import CENSUS  # noqa: E402
-import verify_macros as verifier  # noqa: E402
+from coldregion_robustness import load_subset
+from create_year_flags import CENSUS
+from flag_frequencies import OUT as FLAG_OUTPUT
+from stage_discharge_consistency import OUT as STAGE_OUTPUT
+import verify_macros as verifier
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_public_validation_inputs() -> None:
-    """The flag builder and manuscript checks use the same public tables."""
-    assert CENSUS == verifier.TABLES / "flag_frequencies.csv"
+    """Keep the original release's diagnostics separate from the corrected tables."""
+    assert CENSUS == ROOT / "validation" / "v1.0" / "flag_frequencies.csv"
     assert CENSUS.is_file()
+    assert (verifier.TABLES / "flag_frequencies.csv").is_file()
+    for output in (FLAG_OUTPUT, STAGE_OUTPUT):
+        assert output.is_relative_to(ROOT / "results")
     assert (verifier.TABLES / "stage_discharge.csv").is_file()
     for name in (
         "budyko_aet_table.csv",

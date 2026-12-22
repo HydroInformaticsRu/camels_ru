@@ -19,7 +19,7 @@ CAMELS-RU v1.0 artifacts; no modelling is involved.
 Outputs:
     paper/images/fig_coldregion_gradient.pdf
     paper/overleaf/images/fig_coldregion_gradient.pdf
-    validation/diagnostics/coldregion_gradient_bins.csv
+    results/diagnostics/coldregion_gradient_bins.csv
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from scipy.stats import spearmanr
 
 ROOT = Path(__file__).resolve().parents[1]
 RELEASE = ROOT / "release" / "CAMELS_RU_v1.0"
-RESULTS = ROOT / "validation" / "diagnostics"
+RESULTS = ROOT / "results" / "diagnostics"
 IMG_DIRS = [ROOT / "paper" / "images", ROOT / "paper" / "overleaf" / "images"]
 
 MIN_WINTER_COVERAGE = 0.95  # released winter_coverage: share of Dec-Mar days observed

@@ -96,7 +96,7 @@ def build_table() -> pd.DataFrame:
 
 
 def write_caption_stats(df: pd.DataFrame) -> None:
-    """Write the six Fig. 5 caption numbers to a provenance CSV (verify_macros-locked).
+    """Write the six Fig. 5 caption numbers to a provenance CSV.
 
     These were the only numbers in the paper with neither a macro nor a provenance
     CSV; the consistency audit could not reproduce four of them to the printed digit.
@@ -120,7 +120,8 @@ def write_caption_stats(df: pd.DataFrame) -> None:
         "n_west60": int(west.sum()),
         "n_east100140": int(east.sum()),
     }
-    out = PROJECT_ROOT / "validation" / "tables" / "precip_comparison_caption.csv"
+    out = PROJECT_ROOT / "results" / "tables" / "precip_comparison_caption.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame([stats]).to_csv(out, index=False, float_format="%.6g")
     print(f"Wrote {out}")
     for k, v in stats.items():

@@ -22,8 +22,8 @@ from utils.release_io import open_release_dataset
 
 REPO = Path(__file__).resolve().parents[1]
 RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
-PAIRS_CSV = REPO / "validation" / "tables" / "nested_mass_balance.csv"
-STRAT_CSV = REPO / "validation" / "tables" / "nested_stratification.csv"
+PAIRS_CSV = REPO / "results" / "tables" / "nested_mass_balance.csv"
+STRAT_CSV = REPO / "results" / "tables" / "nested_stratification.csv"
 STRAT_TEX = REPO / "paper" / "overleaf" / "tables" / "nested_stratification.tex"
 MIN_COMMON_DAYS = 2000
 RATIO_BANDS = [(0.0, 2.0, r"$\le 2$"), (2.0, 5.0, "2 to 5"), (5.0, np.inf, "$> 5$")]
@@ -81,6 +81,7 @@ def write_stratified(df: pd.DataFrame) -> None:
         }
     )
     out = pd.DataFrame(rows)
+    STRAT_CSV.parent.mkdir(parents=True, exist_ok=True)
     out.to_csv(STRAT_CSV, index=False, float_format="%.6g")
     print(f"wrote {STRAT_CSV.relative_to(REPO)}")
 
@@ -165,6 +166,7 @@ def main() -> None:
     print(f"  upstream gauge graded A or B: {bad['grade_up'].isin(['A', 'B']).sum()}")
     print("\n12 flagged pairs with the lowest volume ratios:")
     print(bad.head(12).round(3).to_string(index=False))
+    PAIRS_CSV.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(PAIRS_CSV, index=False)
     write_stratified(df)
 
@@ -173,6 +175,7 @@ if __name__ == "__main__":
     if "--table-only" in sys.argv:
         # Regenerate the stratification from the shipped per-pair CSV without
         # re-reading the 852 MB boundaries file.
-        write_stratified(pd.read_csv(PAIRS_CSV, dtype={"up": str, "down": str}))
+        pairs = REPO / "validation" / "tables" / "nested_mass_balance.csv"
+        write_stratified(pd.read_csv(pairs, dtype={"up": str, "down": str}))
     else:
         main()

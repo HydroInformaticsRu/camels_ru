@@ -27,6 +27,7 @@ logs/
 *.csv
 !configs/*.csv
 !validation/tables/*.csv
+!validation/v1.0/flag_frequencies.csv
 # Only the three reviewed summaries belong here. Per-gauge audit runs stay local.
 /validation/diagnostics/*
 !/validation/diagnostics/budyko_aet_table.csv

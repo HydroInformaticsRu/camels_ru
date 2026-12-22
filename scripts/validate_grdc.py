@@ -408,7 +408,7 @@ def main() -> None:
     print(f"\nResults saved to {out_path}")
 
     # Inventory counts for the manuscript (Sect. 6.1 and the introduction);
-    # gated by verify_macros.py against validation/tables/grdc_inventory.csv.
+    # compare with the retained validation/tables/grdc_inventory.csv.
     inventory = pd.DataFrame(
         [
             {
@@ -420,7 +420,7 @@ def main() -> None:
             }
         ]
     )
-    inv_path = PROJECT_ROOT / "validation" / "tables" / "grdc_inventory.csv"
+    inv_path = args.output_dir / "grdc_inventory.csv"
     inventory.to_csv(inv_path, index=False)
     print(f"Inventory counts saved to {inv_path}")
 

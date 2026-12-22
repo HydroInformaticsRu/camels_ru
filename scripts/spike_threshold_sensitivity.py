@@ -10,7 +10,7 @@ least one flagged value.
 Using the production function rather than a reimplementation is the point --
 a vectorised copy would drift from the code that actually graded the release.
 
-Writes ``validation/tables/spike_threshold_sensitivity.csv`` for verify_macros.py.
+Writes ``results/tables/spike_threshold_sensitivity.csv``.
 
 Run: ``pixi run python scripts/spike_threshold_sensitivity.py``
 """
@@ -31,7 +31,7 @@ sys.path.insert(0, str(REPO / "src"))
 from quality.anomaly_detection import detect_implausible_spikes  # noqa: E402
 
 RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
-OUT = REPO / "validation" / "tables" / "spike_threshold_sensitivity.csv"
+OUT = REPO / "results" / "tables" / "spike_threshold_sensitivity.csv"
 
 THRESHOLDS = (5.0, 8.0)
 

@@ -9,7 +9,7 @@ the released aridity_index / evaporative_index columns exactly.
 
 Outputs:
 - paper/images/fig_budyko.pdf (+ paper/overleaf/images/fig_budyko.pdf when present)
-- validation/tables/forcing_water_balance.csv (Table 7 columns; locked by scripts/verify_macros.py)
+- results/tables/forcing_water_balance.csv (Table 7 columns)
 
 Inputs (release files only):
 - release/CAMELS_RU_v1.0/camels_ru_discharge.nc   (discharge_mm)
@@ -47,7 +47,7 @@ PRODUCTS = {"ERA5-Land": "precip_era5", "MSWEP": "precip_mswep", "GPCP": "precip
 # stripped so reruns are byte-identical and git-clean.
 OUT_PNG = ROOT / "paper/images/fig_budyko.pdf"
 OVERLEAF_OUT_PNG = ROOT / "paper/overleaf/images/fig_budyko.pdf"
-OUT_TABLE = ROOT / "validation/tables/forcing_water_balance.csv"
+OUT_TABLE = ROOT / "results/tables/forcing_water_balance.csv"
 X_LIM = (0, 3.5)
 Y_LIM = (-0.3, 1.5)
 
@@ -208,7 +208,7 @@ def _plot(df: pd.DataFrame) -> None:
 
 
 def _summary_table(df: pd.DataFrame) -> None:
-    """Write Table 7 (validation/tables/forcing_water_balance.csv) and log the violation rates.
+    """Write Table 7 (results/tables/forcing_water_balance.csv) and log the violation rates.
 
     Budyko energy limit:  evap_index <= aridity_index  (AET <= PET)
     Budyko water limit:   evap_index <= 1              (AET <= P)

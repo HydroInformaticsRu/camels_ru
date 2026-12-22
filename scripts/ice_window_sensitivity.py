@@ -12,7 +12,7 @@ This script quantifies both choices against per-gauge alternatives derived from
 the released ``temp_mean`` (Sect. 4.1.1 and Sect. 6.3 of the manuscript): the
 constant-run exemption under a per-gauge freezing climatology, and the screen
 under a stricter June-September window. Writes the provenance CSV
-``validation/tables/ice_window_sensitivity.csv`` that ``verify_macros.py`` gates.
+``results/tables/ice_window_sensitivity.csv``.
 
 Run: ``pixi run python scripts/ice_window_sensitivity.py``
 """
@@ -27,7 +27,7 @@ from utils.release_io import open_release_dataset
 
 REPO = Path(__file__).resolve().parent.parent
 RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
-OUT = REPO / "validation" / "tables" / "ice_window_sensitivity.csv"
+OUT = REPO / "results" / "tables" / "ice_window_sensitivity.csv"
 
 CONST_MIN_RUN = 30
 CONST_TOLERANCE = 1e-6

@@ -20,8 +20,7 @@ Two conventions matter:
   shifts seasonally, so the open-water months (May to October) are reported
   separately from the all-year figure. The open-water number is the headline.
 
-Writes ``validation/tables/stage_discharge.csv`` as the provenance CSV that
-``verify_macros.py`` reads.
+Writes ``results/tables/stage_discharge.csv`` for local comparison.
 
 Run: ``pixi run python scripts/stage_discharge_consistency.py``
 """
@@ -39,7 +38,7 @@ from utils.release_io import open_release_dataset
 
 REPO = Path(__file__).resolve().parent.parent
 RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
-OUT = REPO / "validation" / "tables" / "stage_discharge.csv"
+OUT = REPO / "results" / "tables" / "stage_discharge.csv"
 FLAG_OUT = REPO / "data" / "CAMELS_RU" / "HydroData" / "stage_discharge_screen.nc"
 
 OPEN_WATER_MONTHS = (5, 6, 7, 8, 9, 10)

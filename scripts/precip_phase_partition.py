@@ -12,7 +12,7 @@ Splitting the daily series at 0 degC using the released ERA5-Land air temperatur
 roughly half the annual offset landing on sub-freezing days that carry only about a
 quarter of the MSWEP annual total -- a snowfall disagreement, not a uniform bias.
 
-Writes ``validation/tables/precip_phase_partition.csv`` for verify_macros.py.
+Writes ``results/tables/precip_phase_partition.csv``.
 
 Run: ``pixi run python scripts/precip_phase_partition.py``
 """
@@ -28,7 +28,7 @@ from utils.release_io import open_release_dataset
 
 REPO = Path(__file__).resolve().parents[1]
 RELEASE = REPO / "release" / "CAMELS_RU_v1.0"
-OUT = REPO / "validation" / "tables" / "precip_phase_partition.csv"
+OUT = REPO / "results" / "tables" / "precip_phase_partition.csv"
 
 DAYS_PER_YEAR = 365.25
 

@@ -6,8 +6,8 @@ Produces publication-quality figures for Section 4 (forcings description):
   - fig_forcing_correlations.png  — Inter-dataset scatter/agreement
 
 Tables:
-  - validation/tables/precip_dataset_comparison.csv
-  - validation/tables/precip_inter_dataset_corr.csv
+  - results/tables/precip_dataset_comparison.csv
+  - results/tables/precip_inter_dataset_corr.csv
 
 Design:
   - No trend analysis (reserved for Paper 2)
@@ -65,7 +65,7 @@ GPCP_DIR = METEO_DIR / "gpcp"
 COMPOUND_DIR = DATA_DIR / "HydroData" / "Compound"
 GEOM_DIR = DATA_DIR / "geometry"
 IMAGE_DIR = PROJECT_ROOT / "paper" / "images"
-TABLE_DIR = PROJECT_ROOT / "validation" / "tables"
+TABLE_DIR = PROJECT_ROOT / "results" / "tables"
 IMAGE_DIR.mkdir(parents=True, exist_ok=True)
 TABLE_DIR.mkdir(parents=True, exist_ok=True)
 
