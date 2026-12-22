@@ -93,7 +93,7 @@ def write_stratified(df: pd.DataFrame, source: Path = PAIRS_CSV) -> None:
     print(f"wrote {STRAT_CSV.relative_to(REPO)}")
 
     source_name = source.relative_to(REPO).as_posix().replace("_", r"\_")
-    lines = [TABLE_HEADER, r"\texttt{" + source_name + "}.}", TABLE_COLUMNS]
+    lines = [TABLE_HEADER, r" \texttt{" + source_name + "}.}", TABLE_COLUMNS]
     for _, r in out.iterrows():
         lines.append(
             f"{r['band']} & {r['n_pairs']} & {r['share_pct']:.1f}\\% & "
